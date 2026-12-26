@@ -1,0 +1,5 @@
+# jangan pernah mengunggah data perusahaan
+paket-data-*.json
+backup-*.json
+*.pdf
+*.xlsx
