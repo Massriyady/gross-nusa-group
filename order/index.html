@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gross Nusa Order</title>
+  <meta name="description" content="Pembuat dokumen order Gross Nusa Group: Quotation, Invoice, Delivery Order, BAST, Kuitansi, draf e-Faktur, dan legalitas.">
+  <meta name="theme-color" content="#262262">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="doc.css">
+  <script defer src="config.js"></script>
+  <script defer src="util.js"></script>
+  <script defer src="store.js"></script>
+  <script defer src="docs.js"></script>
+  <script defer src="lampiran.js"></script>
+  <script defer src="excel.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <a class="brand" href="#/" aria-label="Gross Nusa Order, ke daftar order">
+        <img src="../assets/logo-tech.png" alt="" hidden>
+        <div><b>Gross Nusa Order</b><span>Gross Nusa Group</span></div>
+      </a>
+      <nav class="nav" aria-label="Menu utama">
+        <a href="#/" data-nav="home" title="Daftar order">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          <span>Daftar Order</span>
+        </a>
+        <a href="#/order/new" data-nav="new" title="Order baru">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Order Baru</span>
+        </a>
+        <a href="#/settings" data-nav="settings" title="Pengaturan">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          <span>Pengaturan</span>
+        </a>
+      </nav>
+      <div class="side-foot">
+        <div><a class="side-link" href="./" title="Ganti perusahaan"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></svg><span>Ganti perusahaan</span></a>
+        <a class="side-link" href="../index.html" title="Website grup"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg><span>Website grup</span></a></div>
+        <button type="button" class="btn sm" data-act="install" data-install-btn hidden>
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          Instal aplikasi
+        </button>
+        <div class="side-user" id="side-user" hidden></div>
+        <div class="side-meta" id="side-meta"></div>
+      </div>
+    </aside>
+    <main class="view" id="view">
+      <div class="boot">Memuat…</div>
+    </main>
+  </div>
+  <div id="print-root"></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <dialog id="modal" aria-label="Konfirmasi"></dialog>
+  <noscript>
+    <div style="padding:24px;font-family:sans-serif">Aplikasi ini membutuhkan JavaScript. Aktifkan JavaScript di browser Anda.</div>
+  </noscript>
+</body>
+</html>
