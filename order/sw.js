@@ -5,7 +5,7 @@
  * Data order TIDAK lewat sini: data diambil langsung dari Firebase (login wajib).
  * Naikkan VERSION setiap kali ada perubahan file supaya cache lama dibersihkan.
  */
-var VERSION = '1.1.0';
+var VERSION = '1.1.1';
 var CACHE = 'gng-order-' + VERSION;
 var RUNTIME = 'gng-order-runtime';
 var EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
@@ -114,7 +114,9 @@ function cacheFirst(req) {
 
 function networkFirst(req) {
   return caches.open(CACHE).then(function (cache) {
-    var net = fetch(req).then(function (res) {
+    // no-cache: selalu tanya server. GitHub Pages mengizinkan browser menyimpan file 10 menit,
+    // sehingga tanpa ini halaman lama bisa bercampur dengan skrip baru setelah pembaruan.
+    var net = fetch(req, { cache: 'no-cache' }).then(function (res) {
       if (res.ok && res.type === 'basic') cache.put(req, res.clone());
       return res;
     });
