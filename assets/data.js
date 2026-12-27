@@ -18,7 +18,8 @@ window.SITE = {
       'Menjaga kejujuran dan disiplin dalam menjalankan kepercayaan pelanggan.'
     ],
     email: 'grossnusatech@gmail.com',
-    whatsapp: '6285255389090', // tombol chat bulat di kanan bawah
+    whatsapp: '6285399009824', // WhatsApp Direktur: semua tombol chat dan Permohonan Penawaran menuju nomor ini
+    profilPdf: 'assets/company-profile-gross-nusa-group.pdf',
     kantor: [
       { nama: 'Kantor Pusat', alamat: 'Jl. Pacerakkang No. 212, Daya, Kota Makassar, Sulawesi Selatan', telp: '+62 853 9900 9824' },
       { nama: 'Kantor Cabang', alamat: 'Jl. Poros Malino KM 30, Pakatto, Kab. Gowa, Sulawesi Selatan', telp: '+62 852 5538 9090' }

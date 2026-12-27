@@ -81,9 +81,18 @@
     ['Anak Perusahaan', 'perusahaan.html#anak', S.perusahaan.map(function (c) { return [c.nama, c.key + '.html', c.bidang]; })],
     ['Produk & Jasa', 'index.html#produk', S.perusahaan.map(function (c) { return [c.bidang, c.key + '.html#layanan', map(c.layanan.slice(0, 4), function (l) { return l.nama + ', '; }).slice(0, -2)]; })],
     ['Galeri', 'galeri.html'],
-    ['Kontak', 'kontak.html'],
-    ['E-Order', 'order/', S.perusahaan.map(function (c) { return [c.pendek, 'order/?c=' + c.key, 'Dokumen order']; })]
+    ['Company Profile', 'company-profile.html'],
+    ['Permohonan Penawaran', 'penawaran.html'],
+    ['Kontak', 'kontak.html', [['WhatsApp Direktur', waLink(), 'Chat langsung'], ['Alamat dan telepon', 'kontak.html#kantor']]],
+    ['E-Order', 'order/', S.perusahaan.map(function (c) { return [c.pendek, 'order/?c=' + c.key, 'Khusus admin']; })]
   ];
+  /* Tautan WhatsApp Direktur. Nomor per perusahaan boleh diisi di data.js (whatsapp: '62...'). */
+  function waLink(c, teks) {
+    return 'https://wa.me/' + ((c && c.whatsapp) || G.whatsapp) + '?text=' + encodeURIComponent(teks || 'Halo ' + (c ? c.nama : G.nama) + ', saya melihat website Anda dan ingin bertanya.');
+  }
+  function luar(href) {
+    return ' href="' + esc(href) + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : '');
+  }
   function activeOf(m) {
     if (page === 'home') return m[0] === 'Home';
     if (co(page)) return m[0] === 'Anak Perusahaan';
@@ -99,7 +108,7 @@
           '<li' + (m[2] ? ' class="has"' : '') + '><a href="' + m[1] + '"' + (activeOf(m) ? ' aria-current="page"' : '') + '>' + esc(m[0]) + '</a>' +
           (m[2]
             ? '<button class="tri" aria-label="Buka submenu ' + esc(m[0]) + '" aria-expanded="false"></button><ul class="sub">' +
-              map(m[2], function (s) { return '<li><a href="' + s[1] + '">' + esc(s[0]) + (s[2] ? '<small>' + esc(s[2]) + '</small>' : '') + '</a></li>'; }) + '</ul>'
+              map(m[2], function (s) { return '<li><a' + luar(s[1]) + '>' + esc(s[0]) + (s[2] ? '<small>' + esc(s[2]) + '</small>' : '') + '</a></li>'; }) + '</ul>'
             : '') + '</li>'
         );
       }) + '</ul></nav></header>'
@@ -111,12 +120,12 @@
   function footer() {
     return (
       '<footer class="foot"><div class="wrap foot-g"><div><a class="brand" href="index.html"><img src="' + esc(G.logo) + '" alt=""><b>GROSS NUSA<span>GROUP</span></b></a><p>' + esc(G.ringkas) + '</p></div>' +
-      '<div><h2>Tautan</h2><ul><li><a href="perusahaan.html">Tentang grup</a></li><li><a href="galeri.html">Galeri</a></li><li><a href="kontak.html">Kontak</a></li><li><a href="order/">E-Order</a></li></ul></div>' +
+      '<div><h2>Tautan</h2><ul><li><a href="perusahaan.html">Tentang grup</a></li><li><a href="galeri.html">Galeri</a></li><li><a href="company-profile.html">Company Profile</a></li><li><a href="penawaran.html">Permohonan Penawaran</a></li><li><a href="kontak.html">Kontak</a></li></ul></div>' +
       '<div><h2>Perusahaan</h2><ul>' + map(S.perusahaan, function (c) { return '<li><a href="' + c.key + '.html">' + esc(c.nama) + '</a></li>'; }) + '</ul></div>' +
       '<div><h2>Hubungi kami</h2>' + map(G.kantor, function (k) { return '<p class="addr"><b>' + esc(k.nama) + '</b><br>' + esc(k.alamat) + '<br>Telepon: ' + telLink(k.telp) + '</p>'; }) +
       '<p class="addr"><a href="mailto:' + esc(G.email) + '">' + esc(G.email) + '</a></p></div></div>' +
       '<div class="copy"><div class="wrap">Hak cipta © ' + new Date().getFullYear() + ' Gross Nusa Group</div></div></footer>' +
-      '<a class="wa" href="https://wa.me/' + esc(G.whatsapp) + '" target="_blank" rel="noopener" aria-label="Chat WhatsApp">' + ic('chat') + '</a>'
+      '<a class="wa"' + luar(waLink(co(page))) + ' aria-label="Chat WhatsApp Direktur">' + ic('chat') + '</a>'
     );
   }
 
@@ -145,10 +154,33 @@
   }
   function ajak(c) {
     return (
-      '<section class="ajak"><div class="wrap"><div><h2>' + (c ? 'Order ke ' + esc(c.pendek) : 'Dokumen order dalam satu kali isi') + '</h2>' +
-      '<p>Isi data pelanggan dan barang sekali. Quotation, invoice, delivery order, BAST, dan kuitansi tersusun otomatis, lengkap dengan draf faktur pajak dan lampiran legalitas.</p></div>' +
-      '<a class="pill big" href="order/' + (c ? '?c=' + c.key : '') + '">' + (c ? 'Buka E-Order' : 'Pilih perusahaan') + '</a></div></section>'
+      '<section class="ajak"><div class="wrap"><div><h2>' + (c ? 'Butuh pekerjaan dari ' + esc(c.pendek) + '?' : 'Sampaikan kebutuhan Anda') + '</h2>' +
+      '<p>Kirim uraian pekerjaan untuk mendapatkan penawaran, atau bicarakan langsung dengan Direktur kami.</p></div><ul class="cm">' +
+      map([
+        ['penawaran.html' + (c ? '?c=' + c.key : ''), 'doc', 'Permohonan Penawaran', 'Isi kebutuhan, terkirim ke WhatsApp kami'],
+        ['company-profile.html' + (c ? '#cp-' + c.key : ''), 'build', 'Company Profile', 'Baca di web atau unduh PDF'],
+        [waLink(c), 'chat', 'WhatsApp Direktur', 'Chat langsung tanpa perantara']
+      ], function (m) {
+        return '<li><a' + luar(m[0]) + '>' + ic(m[1]) + '<span><b>' + m[2] + '</b>' + m[3] + '</span>' + ic('right') + '</a></li>';
+      }) + '</ul></div></section>'
     );
+  }
+  function tentang() {
+    return '<p>Gross Nusa Group menaungi tiga perusahaan dengan keahlian yang saling menyambung. Gross Nusa Tech mengerjakan logam dan mesin, Gross Nusa Tangguh membangun dan memasang instalasinya, dan Gross Nusa Tani mengolah hasil agro serta mengembangkan material serat alam.</p><p>Pelanggan dapat bekerja dengan satu perusahaan saja, atau menggabungkan ketiganya untuk pekerjaan yang lintas bidang.</p>';
+  }
+  function kbli(c) {
+    return c.kbli ? '<table class="kbli"><caption>Bidang usaha sesuai KBLI</caption><tbody>' + map(c.kbli, function (k) { return '<tr><th scope="row">' + k[0] + '</th><td>' + esc(k[1]) + '</td></tr>'; }) + '</tbody></table>' : '';
+  }
+  function layanan(c) {
+    return '<div class="lay">' + map(c.layanan, function (l) {
+      return '<article>' + foto(l.foto, l.icon, l.nama) + '<div><h3>' + esc(l.nama) + '</h3><p>' + esc(l.teks) + '</p></div></article>';
+    }) + '</div>';
+  }
+  function visi() {
+    return '<div class="wrap vm"><div><h2>Visi</h2><p class="besar">' + esc(G.visi) + '</p></div><div><h2>Misi</h2><ul>' + map(G.misi, function (m) { return '<li>' + esc(m) + '</li>'; }) + '</ul></div></div>';
+  }
+  function mitra() {
+    return '<ul class="mitra">' + map(co('tech').mitra, function (m) { return '<li>' + esc(m) + '</li>'; }) + '</ul>';
   }
   function pageHero(scene, name, t, p) {
     return '<section class="hero small">' + bg(scene, name) + '<div class="hero-t"><h1>' + esc(t) + '</h1>' + (p ? '<p>' + esc(p) + '</p>' : '') + '</div></section>';
@@ -169,14 +201,14 @@
         '<div class="pc" id="pc"></div></section>' +
         '<section class="sec wrap dua"><div><h2 class="kiri">Rekam Jejak</h2>' + jejak() + '</div><blockquote class="prinsip"><p>“' + esc(G.prinsip) + '”</p><footer>Prinsip kerja kami</footer></blockquote></section>' +
         ajak() +
-        '<section class="sec wrap">' + judul('Mitra Kami') + '<ul class="mitra">' + map(co('tech').mitra, function (m) { return '<li>' + esc(m) + '</li>'; }) + '</ul></section>'
+        '<section class="sec wrap">' + judul('Mitra Kami') + mitra() + '</section>'
       );
     },
     perusahaan: function () {
       return (
         pageHero('grup', 'hero-grup', 'Gross Nusa Group', G.ringkas) +
-        '<section class="sec wrap teks" id="tentang"><h2 class="kiri">Tentang grup</h2><div><p>Gross Nusa Group menaungi tiga perusahaan dengan keahlian yang saling menyambung. Gross Nusa Tech mengerjakan logam dan mesin, Gross Nusa Tangguh membangun dan memasang instalasinya, dan Gross Nusa Tani mengolah hasil agro serta mengembangkan material serat alam.</p><p>Pelanggan dapat bekerja dengan satu perusahaan saja, atau menggabungkan ketiganya untuk pekerjaan yang lintas bidang.</p></div></section>' +
-        '<section class="biru" id="visi"><div class="wrap vm"><div><h2>Visi</h2><p class="besar">' + esc(G.visi) + '</p></div><div><h2>Misi</h2><ul>' + map(G.misi, function (m) { return '<li>' + esc(m) + '</li>'; }) + '</ul></div></div></section>' +
+        '<section class="sec wrap teks" id="tentang"><h2 class="kiri">Tentang grup</h2><div>' + tentang() + '</div></section>' +
+        '<section class="biru" id="visi">' + visi() + '</section>' +
         '<section class="sec wrap" id="anak">' + judul('Anak Perusahaan') + anak() + '</section>' +
         '<section class="sec wrap" id="jejak"><h2 class="kiri">Rekam Jejak</h2>' + jejak() + '</section>' + ajak()
       );
@@ -188,9 +220,46 @@
       );
     },
     kontak: function () {
-      return pageHero('grup', 'hero-grup', 'Kontak', 'Sampaikan kebutuhan Anda, kami siap membantu') + '<section class="sec wrap">' + kantor() + '</section>' + ajak();
+      return pageHero('grup', 'hero-grup', 'Kontak', 'Sampaikan kebutuhan Anda, kami siap membantu') + '<section class="sec wrap" id="kantor">' + kantor() + '</section>' + ajak();
+    },
+    penawaran: function () {
+      return (
+        pageHero('tech', 'hero-tech', 'Permohonan Penawaran', 'Ceritakan pekerjaan atau barang yang Anda butuhkan') +
+        '<section class="sec wrap"><form class="fm" id="fm">' +
+        '<fieldset><legend>Perusahaan yang dituju</legend><div class="pil">' + map(S.perusahaan, function (c) {
+          return '<label><input type="radio" name="c" value="' + c.key + '" required><span><b>' + esc(c.pendek) + '</b>' + esc(c.bidang) + '</span></label>';
+        }) + '</div></fieldset>' +
+        '<fieldset id="fm-lay"></fieldset>' +
+        '<fieldset><legend>Kebutuhan Anda</legend>' +
+        isian('uraian', 'Uraian pekerjaan atau barang', 'textarea', true, 'Sebutkan jenis pekerjaan, bahan, dan ukurannya') +
+        '<div class="dua-k">' + isian('jumlah', 'Jumlah atau volume', 'text', false, 'Contoh: 10 pcs') + isian('waktu', 'Dibutuhkan kapan', 'text', false, 'Contoh: akhir bulan ini') + '</div>' +
+        isian('lokasi', 'Lokasi pengiriman atau proyek', 'text') + '</fieldset>' +
+        '<fieldset><legend>Data Anda</legend><div class="dua-k">' +
+        isian('nama', 'Nama', 'text', true, '', 'name') + isian('instansi', 'Perusahaan atau instansi', 'text', false, '', 'organization') +
+        isian('telp', 'Nomor WhatsApp', 'tel', true, '', 'tel') + isian('email', 'Email', 'email', false, '', 'email') + '</div></fieldset>' +
+        '<p class="cat">Gambar kerja atau foto dapat Anda lampirkan di chat WhatsApp atau email setelah pesannya terbuka. Data ini tidak disimpan di website.</p>' +
+        '<div class="aksi"><button class="pill big" name="via" value="wa">Kirim lewat WhatsApp</button><button class="pill big garis" name="via" value="email">Kirim lewat email</button></div>' +
+        '</form></section>'
+      );
+    },
+    'company-profile': function () {
+      return (
+        '<div class="cp"><section class="hero small lb">' + bg('grup', 'hero-tech') + '<div class="hero-t"><img class="cp-logo" src="' + esc(G.logo) + '" alt=""><h1>Company Profile</h1><p>' + esc(G.nama) + '. ' + esc(G.ringkas) + '</p><a class="pill big" href="' + esc(G.profilPdf) + '" download>Unduh PDF</a></div></section>' +
+        '<section class="lb cp-grup"><div class="sec wrap teks"><h2 class="kiri">Tentang grup</h2><div>' + tentang() + '</div></div><div class="biru">' + visi() + '</div><div class="sec wrap cp-jj"><h2 class="kiri">Rekam Jejak</h2>' + jejak() + '</div></section>' +
+        map(S.perusahaan, function (c) {
+          return (
+            '<section class="lb cp-co" id="cp-' + c.key + '"><header class="cp-h an-' + c.key + '"><div class="wrap">' + logo(c, 'xl') + '<div><h2>' + esc(c.nama) + '</h2><p>' + esc(c.judul) + '</p></div></div></header>' +
+            '<div class="wrap cp-i">' + map(c.tentang, function (t) { return '<p>' + esc(t) + '</p>'; }) + '<h3 class="kiri">Produk dan Jasa</h3>' + layanan(c) + kbli(c) + '</div>' + (c.galeri.length > 6 ? '</section><section class="lb cp-g">' : '') + '<div class="wrap cp-i cp-gi"><h3 class="kiri">Pekerjaan ' + esc(c.pendek) + '</h3>' + galeri(c) + (c.mitra ? '<h3 class="kiri">Mitra Kami</h3>' + mitra() : '') + '</div></section>'
+          );
+        }) +
+        '<section class="lb cp-k"><div class="sec wrap"><h2 class="kiri">Hubungi Kami</h2>' + kantor() + '</div></section></div>' + ajak()
+      ).replace(/ loading="lazy"/g, '');
     }
   };
+  function isian(id, label, tipe, wajib, contoh, auto) {
+    var a = ' id="f-' + id + '" name="' + id + '"' + (wajib ? ' required' : '') + (contoh ? ' placeholder="' + esc(contoh) + '"' : '') + (auto ? ' autocomplete="' + auto + '"' : '');
+    return '<div class="is"><label for="f-' + id + '">' + esc(label) + (wajib ? '' : ' <small>(boleh kosong)</small>') + '</label>' + (tipe === 'textarea' ? '<textarea rows="5"' + a + '></textarea>' : '<input type="' + tipe + '"' + a + '>') + '</div>';
+  }
   function galeri(c) {
     return '<div class="gal">' + map(c.galeri, function (g) {
       return '<button class="gl" data-zoom="' + esc(g[1]) + '">' + foto(g[0], c.icon, g[1]) + '<span class="gl-c">' + esc(g[1]) + '</span></button>';
@@ -200,10 +269,8 @@
     return (
       pageHero(c.key, 'hero-' + c.key, c.nama, c.judul) +
       '<section class="sec wrap teks" id="profil"><div class="prof">' + logo(c, 'xl') + '<h2 class="kiri">Profil perusahaan</h2></div><div>' + map(c.tentang, function (t) { return '<p>' + esc(t) + '</p>'; }) +
-      (c.kbli ? '<table class="kbli"><caption>Bidang usaha sesuai KBLI</caption><tbody>' + map(c.kbli, function (k) { return '<tr><th scope="row">' + k[0] + '</th><td>' + esc(k[1]) + '</td></tr>'; }) + '</tbody></table>' : '') + '</div></section>' +
-      '<section class="sec abu" id="layanan"><div class="wrap">' + judul('Produk dan Jasa') + '<div class="lay">' + map(c.layanan, function (l) {
-        return '<article>' + foto(l.foto, l.icon, l.nama) + '<div><h3>' + esc(l.nama) + '</h3><p>' + esc(l.teks) + '</p></div></article>';
-      }) + '</div></div></section>' +
+      kbli(c) + '</div></section>' +
+      '<section class="sec abu" id="layanan"><div class="wrap">' + judul('Produk dan Jasa') + layanan(c) + '</div></section>' +
       '<section class="sec wrap" id="galeri">' + judul('Galeri') + galeri(c) + '</section>' + ajak(c) +
       '<section class="sec wrap" id="kontak">' + judul('Hubungi Kami') + kantor() + '</section>'
     );
@@ -271,7 +338,7 @@
       pc.className = 'pc pc-' + key;
       pc.innerHTML =
         window.SCENE[key]('pc' + key) + '<div class="wrap pc-in">' + '<div class="pc-foto">' + foto(l.foto, l.icon, l.nama) + '</div>' +
-        '<div class="pc-box"><h3>' + esc(l.nama) + '</h3><p>' + esc(l.teks) + '</p><a class="pill" href="' + key + '.html#layanan">Lihat produk</a> <a class="pill" href="order/?c=' + key + '">Buat order</a></div></div>' +
+        '<div class="pc-box"><h3>' + esc(l.nama) + '</h3><p>' + esc(l.teks) + '</p><a class="pill" href="' + key + '.html#layanan">Lihat produk</a> <a class="pill" href="penawaran.html?c=' + key + '&l=' + idx + '">Minta penawaran</a></div></div>' +
         '<button class="arr l" data-d="-1" aria-label="Sebelumnya">' + ic('left') + '</button><button class="arr r" data-d="1" aria-label="Berikutnya">' + ic('right') + '</button>';
     };
     pc.addEventListener('click', function (e) {
@@ -290,6 +357,32 @@
       draw();
     });
     draw();
+  }
+
+  // Permohonan penawaran: isian disusun menjadi pesan WhatsApp / email, tidak disimpan di mana pun.
+  var fm = document.getElementById('fm');
+  if (fm) {
+    var q = new URLSearchParams(location.search);
+    var pilihan = function (awal) {
+      document.getElementById('fm-lay').innerHTML = '<legend>Layanan yang dibutuhkan <small>(boleh lebih dari satu)</small></legend><div class="pil kecil">' + map(co(fm.elements.c.value).layanan, function (l, i) {
+        return '<label><input type="checkbox" name="l" value="' + esc(l.nama) + '"' + (String(i) === awal ? ' checked' : '') + '><span>' + esc(l.nama) + '</span></label>';
+      }) + '</div>';
+    };
+    fm.elements.c.value = co(q.get('c')) ? q.get('c') : 'tech';
+    pilihan(q.get('l'));
+    fm.addEventListener('change', function (e) { if (e.target.name === 'c') pilihan(); });
+    fm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var d = new FormData(fm);
+      var cc = co(d.get('c'));
+      var baris = function (label, isi) { isi = String(isi || '').trim(); return isi ? '\n' + label + ': ' + isi : ''; };
+      var teks = 'Permohonan Penawaran\nKepada: ' + cc.nama + '\n' +
+        baris('Layanan', d.getAll('l').join(', ')) + baris('Kebutuhan', d.get('uraian')) + baris('Jumlah', d.get('jumlah')) + baris('Waktu', d.get('waktu')) + baris('Lokasi', d.get('lokasi')) + '\n' +
+        baris('Nama', d.get('nama')) + baris('Perusahaan', d.get('instansi')) + baris('WhatsApp', d.get('telp')) + baris('Email', d.get('email'));
+      if (e.submitter && e.submitter.value === 'email') {
+        location.href = 'mailto:' + G.email + '?subject=' + encodeURIComponent('Permohonan Penawaran - ' + (d.get('instansi') || d.get('nama'))) + '&body=' + encodeURIComponent(teks.replace(/\n/g, '\r\n'));
+      } else window.open(waLink(cc, teks), '_blank', 'noopener');
+    });
   }
 
   var zoom = document.getElementById('zoom');
