@@ -2049,3 +2049,7 @@ body.locked .side {
 .pick-c span.go { margin-top: 16px; padding: 8px 18px; border-radius: 99px; background: #fbb03b; color: #1a1740; font-weight: 700; }
 body.picking .app { display: none; }
 @media (max-width: 900px) { .side-link span { display: none; } }
+.auth-alt { margin: 14px 0 0; font-size: 13px; }
+.auth-alt a { color: inherit; }
+.pick-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font-size: 14px; }
+.pick-top .linkish { margin-left: 10px; color: #fbb03b; }

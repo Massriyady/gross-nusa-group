@@ -338,25 +338,19 @@
     if (c.bankAccount && c.directorName && !miss.length) return '';
     return (
       '<div class="banner" id="profile-banner">' + icon('info') +
-      '<div><b>Data ' + esc(GNG.company.pendek) + ' belum lengkap di browser ini.</b> ' +
+      '<div><b>Data ' + esc(GNG.company.pendek) + ' belum lengkap.</b> ' +
       'Impor paket data perusahaan (.json), atau isi rekening, direktur, dan dokumen legalitas di Pengaturan.</div>' +
       '<button type="button" class="btn sm" data-act="restore">' + icon('upload') + 'Impor paket data</button>' +
       '<a class="btn sm" href="#/settings">' + icon('sliders') + 'Pengaturan</a></div>'
     );
   }
-  function modeBanner() {
-    // situs web tanpa apiKey Firebase = berjalan tanpa login; beri tahu dengan jelas
-    var f = C.FIREBASE || {};
-    if (state.cloud || !f.projectId || f.apiKey) return '';
-    if (!/^https?:$/.test(location.protocol) || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return '';
-    var t = GNG.firebaseTxt || {};
-    var why =
-      t.found && !t.valid
-        ? 'apiKey di file <code>firebase-config.txt</code> tidak dikenali. Salin ulang konfigurasi dari Firebase Console, lalu tempel lagi.'
-        : 'Konfigurasi Firebase belum ditempel di file <code>firebase-config.txt</code> di GitHub.';
+  function requestBanner() {
+    var n = (state.requests || []).length;
+    if (!n) return '';
     return (
-      '<div class="banner warn-strong">' + icon('lock') +
-      '<div><b>Login admin belum aktif.</b> ' + why + ' Sampai saat itu, data di halaman ini hanya tersimpan di browser ini dan tidak tersinkron.</div></div>'
+      '<div class="banner" id="request-banner">' + icon('info') +
+      '<div><b>' + n + ' pendaftar menunggu persetujuan.</b> Mereka belum bisa membuka data sampai Anda setujui.</div>' +
+      '<a class="btn sm" href="#/settings">Periksa</a></div>'
     );
   }
   function yearsList() {
@@ -380,7 +374,7 @@
     );
   }
   function bannersHtml() {
-    return modeBanner() + profileBanner() + backupBanner();
+    return requestBanner() + profileBanner() + backupBanner();
   }
   /* Perbarui daftar tanpa merender ulang kolom cari (dipakai saat data berubah dari komputer lain). */
   function refreshHome() {
@@ -1533,7 +1527,7 @@
       ) +
       '</div><div class="set-col">' +
       (state.cloud ? accountCard() : '') +
-      setCard('Dokumen legalitas', '<div id="legal-slots"></div><p class="hint">Unggah JPG, PNG, atau PDF. Dokumen hanya tersimpan di browser ini dan di file backup, tidak ikut ke GitHub.</p>') +
+      setCard('Dokumen legalitas', '<div id="legal-slots"></div><p class="hint">Unggah JPG, PNG, atau PDF. Dokumen tersimpan di server dan di file backup, hanya terbaca akun yang disetujui, tidak ikut ke GitHub.</p>') +
       setCard(
         'Logo perusahaan',
         '<img class="logo-prev" id="logo-prev" alt="Logo" hidden><p class="hint" id="logo-none" hidden>Logo belum ada. Kop surat memakai inisial sementara.</p>' +
@@ -1614,11 +1608,35 @@
         '<button type="button" class="btn sm" data-act="logout">' + icon('logout') + 'Keluar</button></div></div>' +
         '<h3 class="sub-h">Daftar admin</h3>' +
         '<div class="admin-list" id="admin-list"><div class="admin-row muted">Memuat…</div></div>' +
-        '<div class="row-btns mt"><button type="button" class="btn" data-act="add-admin">' + icon('plus') + 'Tambah admin</button></div>' +
-        '<p class="hint">Hanya akun di daftar ini yang bisa membuka dan mengubah data. Semua admin punya hak yang sama, termasuk menambah dan mencabut admin lain.</p>'
+        (isOwner() ? '<h3 class="sub-h mt">Pendaftar</h3><div class="admin-list" id="request-list"></div>' : '') +
+        '<p class="hint">Hanya akun di daftar admin yang bisa membuka dan mengubah data ketiga perusahaan. Orang baru mendaftar sendiri lewat halaman masuk, lalu pemilik menyetujuinya di sini.</p>'
     );
   }
+  function isOwner() {
+    return !!state.user && state.user.role === 'pemilik';
+  }
+  async function loadRequests() {
+    if (!isOwner()) return;
+    var all = await GNG.cloud.listRequests();
+    state.requests = all.filter(function (r) {
+      return r.status === 'menunggu';
+    });
+    var el = $('#request-list');
+    if (!el) return;
+    var btn = function (act, cls, label, r) {
+      return '<button type="button" class="btn xs ' + cls + '" data-act="' + act + '" data-uid="' + esc(r.uid) + '" data-email="' + esc(r.email) + '">' + label + '</button>';
+    };
+    el.innerHTML =
+      all.map(function (r) {
+        var wait = r.status === 'menunggu';
+        return '<div class="admin-row"><div class="who"><b>' + esc(r.email) + '</b><small>' + (wait ? 'Menunggu persetujuan' : r.status === 'dicabut' ? 'Akses dicabut' : 'Ditolak') + '</small></div>' +
+          btn('approve', 'primary', 'Setujui', r) + (wait ? btn('reject', 'danger', 'Tolak', r) : '') + '</div>';
+      }).join('') || '<div class="admin-row muted">Tidak ada pendaftar.</div>';
+  }
   async function loadAdmins() {
+    loadRequests().catch(function (e) {
+      toast(errText(e), 'danger', 7000);
+    });
     var el = $('#admin-list');
     if (!el) return;
     try {
@@ -1635,8 +1653,9 @@
             return (
               '<div class="admin-row"><div class="who"><b>' + esc(a.email || '(email tercatat setelah login pertama)') +
               (me ? ' <span class="badge info">Anda</span>' : '') + '</b>' +
-              '<small>UID ' + esc(a.uid) + (a.lastLogin ? ' · login terakhir ' + esc(U.fmtDateShort(String(a.lastLogin).slice(0, 10))) : '') + '</small></div>' +
-              (me ? '' : '<button type="button" class="btn xs danger" data-act="remove-admin" data-uid="' + esc(a.uid) + '" data-email="' + esc(a.email || '') + '">Cabut akses</button>') +
+              '<small>Sejak ' + esc(U.fmtDateShort(String(a.addedAt || '').slice(0, 10))) + '</small></div>' +
+              (a.role === 'pemilik' ? '<span class="badge">Pemilik</span>' : '') +
+              (me || !isOwner() || a.role === 'pemilik' ? '' : '<button type="button" class="btn xs danger" data-act="remove-admin" data-uid="' + esc(a.uid) + '" data-email="' + esc(a.email || '') + '">Cabut akses</button>') +
               '</div>'
             );
           })
@@ -1653,7 +1672,7 @@
     );
   }
   function errText(e) {
-    return state.cloud || (GNG.cloud && GNG.cloud.enabled()) ? GNG.cloud.errorText(e) : (e && e.message) || String(e);
+    return GNG.cloud.errorText(e);
   }
   /* Dialog berisi formulir; tetap terbuka sampai isian valid atau dibatalkan. */
   function formModal(opts) {
@@ -1696,43 +1715,15 @@
       if (first) first.focus();
     });
   }
-  async function addAdminDialog() {
-    var res = await formModal({
-      title: 'Tambah admin',
-      okLabel: 'Tambah admin',
-      body:
-        '<p>Buat akun login baru yang langsung menjadi admin. Berikan email dan password awal kepada orangnya, lalu minta ia menggantinya lewat <i>Pengaturan → Ganti password</i>.</p>' +
-        field('Email', '<input class="inp" type="email" name="email" spellcheck="false">') +
-        field('Password awal', pwInput('password', 'new-password'), { help: 'Minimal 8 karakter.' }) +
-        '<details class="more"><summary>Orangnya sudah punya akun login?</summary>' +
-        '<p class="hint">Jika ia sudah bisa login tetapi melihat pesan "belum punya akses", minta ia mengirim <b>kode akses (UID)</b> yang tampil di layarnya, lalu tempel di sini. Kolom password dikosongkan saja.</p>' +
-        field('Kode akses (UID)', '<input class="inp mono" name="uid" spellcheck="false">') +
-        '</details>',
-      submit: async function (f) {
-        var email = f.email.value.trim();
-        var pw = f.password.value;
-        var uid = f.uid.value.trim();
-        if (uid) {
-          await GNG.cloud.addAdminByUid(uid, email);
-          return email || uid;
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Isi email yang valid.');
-        if (pw.length < 8) throw new Error('Password awal minimal 8 karakter.');
-        try {
-          await GNG.cloud.addAdmin(email, pw);
-        } catch (e) {
-          if (e && e.code === 'auth/email-already-in-use') {
-            f.querySelector('details').open = true;
-            throw new Error('Email ini sudah punya akun login. Minta orangnya login di Gross Nusa Order, lalu tempel kode akses (UID) yang tampil di layarnya pada kolom di bawah.');
-          }
-          throw e;
-        }
-        return email;
-      }
-    });
-    if (res) {
-      toast(res + ' sekarang admin.', 'ok', 5000);
+  async function decide(el, fn, done) {
+    el.disabled = true;
+    try {
+      await fn(el.dataset.uid, el.dataset.email);
+      toast(el.dataset.email + ' ' + done, 'ok', 5000);
       loadAdmins();
+    } catch (e) {
+      el.disabled = false;
+      toast(errText(e), 'danger', 7000);
     }
   }
   async function changePasswordDialog() {
@@ -1763,13 +1754,13 @@
     var who = el.dataset.email || uid;
     var ok = await confirmBox(
       'Cabut akses admin?',
-      '<p><b>' + esc(who) + '</b> tidak akan bisa membuka data lagi. Akun loginnya tetap ada (bisa dihapus di Firebase Console → Authentication) dan bisa dijadikan admin lagi kapan saja.</p>',
+      '<p><b>' + esc(who) + '</b> tidak akan bisa membuka data lagi. Anda bisa menyetujuinya kembali kapan saja di daftar Pendaftar.</p>',
       'Cabut akses',
       true
     );
     if (!ok) return;
     try {
-      await GNG.cloud.removeAdmin(uid);
+      await GNG.cloud.removeAdmin(uid, who);
       toast('Akses ' + who + ' dicabut.', 'ok');
       loadAdmins();
     } catch (e) {
@@ -1830,7 +1821,7 @@
     renderLegalSlots();
   }
   async function removeLegal(k) {
-    if (!(await confirmBox('Hapus dokumen ini?', '<p>' + esc(L.LABEL[k]) + ' dihapus dari browser ini.</p>', 'Hapus', true))) return;
+    if (!(await confirmBox('Hapus dokumen ini?', '<p>' + esc(L.LABEL[k]) + ' dihapus dari server, untuk semua admin.</p>', 'Hapus', true))) return;
     GNG.legal[k] = { no: (GNG.legal[k] || {}).no || '', pages: [] };
     await saveLegal();
     renderLegalSlots();
@@ -1839,7 +1830,7 @@
     var files = await pickFile('image/png,image/jpeg,image/webp');
     if (!files.length) return;
     try {
-      state.settings.company.logo = await downscaleImage(await U.readFileAs(files[0], 'dataurl'), 800);
+      state.settings.company.logo = await fitForCloud(await downscaleImage(await U.readFileAs(files[0], 'dataurl'), 800));
       await GNG.store.saveSettings(state.settings);
       await refreshKop();
       toast('Logo disimpan.', 'ok');
@@ -1949,6 +1940,7 @@
     }
     throw new Error('ukuran gambar terlalu besar untuk disimpan di server. Kecilkan dulu gambarnya.');
   }
+  GNG.fitForCloud = fitForCloud;
   async function uploadLetterhead() {
     var files = await pickFile('image/png,image/jpeg,image/webp');
     if (!files.length) return;
@@ -2192,9 +2184,9 @@
   function authShell(inner) {
     return (
       '<div class="auth-wrap"><div class="auth-card">' +
-      '<div class="auth-brand"><img src="logo-mark.png" alt=""><div><b>Gross Nusa Order</b><span>' + esc(GNG.company.name) + '</span></div></div>' +
+      '<div class="auth-brand"><img src="../assets/logo-tech.png" alt=""><div><b>Gross Nusa Order</b><span>' + esc(GNG.company ? GNG.company.name : 'Gross Nusa Group') + '</span></div></div>' +
       inner +
-      '</div></div>'
+      '<p class="auth-alt"><a href="../index.html">Kembali ke website</a></p></div></div>'
     );
   }
   function lockScreen() {
@@ -2206,7 +2198,7 @@
   function setBootMsg(text) {
     $('#view').innerHTML = '<div class="boot">' + esc(text) + '</div>';
   }
-  function renderLogin() {
+  function renderLogin(daftar) {
     lockScreen();
     var rem = true;
     try {
@@ -2214,18 +2206,24 @@
     } catch (e) {
       /* abaikan */
     }
-    document.title = 'Masuk · Gross Nusa Order';
+    document.title = (daftar ? 'Daftar' : 'Masuk') + ' · Gross Nusa Order';
     $('#view').innerHTML = authShell(
-      '<h1>Masuk</h1><p class="sub">Khusus admin ' + esc(GNG.company.name) + '.</p>' +
-        '<form id="login-form" class="auth-form" novalidate>' +
+      (daftar
+        ? '<h1>Daftar akun</h1><p class="sub">Pemilik akan memeriksa pendaftaran Anda sebelum data bisa dibuka.</p>'
+        : '<h1>Masuk</h1><p class="sub">Dokumen order hanya untuk admin Gross Nusa Group.</p>') +
+        '<form id="login-form" class="auth-form" novalidate' + (daftar ? ' data-daftar' : '') + '>' +
         field('Email', '<input class="inp" type="email" name="email" autocomplete="username" spellcheck="false">') +
-        field('Password', pwInput('password', 'current-password')) +
-        '<div class="auth-row"><label class="check"><input type="checkbox" name="remember"' + (rem ? ' checked' : '') + '><span>Ingat saya di komputer ini</span></label>' +
-        '<button type="button" class="linkish" data-act="pw-forgot">Lupa password?</button></div>' +
+        (daftar
+          ? field('Buat password', pwInput('password', 'new-password'), { help: 'Minimal 8 karakter. Jangan pakai password email Anda.' }) +
+            field('Ulangi password', pwInput('again', 'new-password'))
+          : field('Password', pwInput('password', 'current-password')) +
+            '<div class="auth-row"><label class="check"><input type="checkbox" name="remember"' + (rem ? ' checked' : '') + '><span>Ingat saya di komputer ini</span></label>' +
+            '<button type="button" class="linkish" data-act="pw-forgot">Lupa password?</button></div>') +
         '<p class="form-msg" id="login-msg" hidden></p>' +
-        '<button type="submit" class="btn primary block">Masuk</button>' +
+        '<button type="submit" class="btn primary block">' + (daftar ? 'Daftar' : 'Masuk') + '</button>' +
         '</form>' +
-        '<p class="auth-note">' + icon('lock') + '<span>Data order hanya bisa dibuka admin yang terdaftar. Jangan centang "Ingat saya" di komputer umum atau milik orang lain.</span></p>'
+        '<p class="auth-alt">' + (daftar ? 'Sudah punya akun? <button type="button" class="linkish" data-act="show-login">Masuk</button>' : 'Belum punya akun? <button type="button" class="linkish" data-act="show-register">Daftar</button>') + '</p>' +
+        (daftar ? '' : '<p class="auth-note">' + icon('lock') + '<span>Jangan centang "Ingat saya" di komputer umum atau milik orang lain.</span></p>')
     );
     var em = $('#login-form [name="email"]');
     if (em) em.focus();
@@ -2245,17 +2243,25 @@
       (email ? form.password : form.email).focus();
       return;
     }
+    var daftar = 'daftar' in form.dataset;
+    if (daftar) {
+      var salah = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? 'Isi email yang valid.' : pw.length < 8 ? 'Password minimal 8 karakter.' : pw !== form.again.value ? 'Ulangan password tidak sama.' : '';
+      if (salah) {
+        loginMsg(salah);
+        return;
+      }
+    }
     var btn = form.querySelector('[type="submit"]');
     btn.disabled = true;
-    btn.textContent = 'Memeriksa…';
+    btn.textContent = daftar ? 'Mendaftarkan…' : 'Memeriksa…';
     loginMsg('');
     try {
-      var user = await GNG.cloud.signIn(email, pw, form.remember.checked);
+      var user = daftar ? await GNG.cloud.register(email, pw) : await GNG.cloud.signIn(email, pw, form.remember.checked);
       await enterApp(user);
     } catch (e) {
       console.warn(e);
       btn.disabled = false;
-      btn.textContent = 'Masuk';
+      btn.textContent = daftar ? 'Daftar' : 'Masuk';
       loginMsg(GNG.cloud.errorText(e));
       form.password.select();
     }
@@ -2276,17 +2282,20 @@
       loginMsg(GNG.cloud.errorText(e));
     }
   }
-  function renderNoAccess(user, revoked) {
+  var NO_ACCESS = {
+    verifikasi: ['Verifikasi email Anda', 'Kami mengirim link ke <b>{E}</b>. Klik link di email itu, lalu kembali ke sini dan klik <b>Saya sudah verifikasi</b>. Bila tidak ada, periksa folder Spam.'],
+    menunggu: ['Menunggu persetujuan', 'Akun <b>{E}</b> sudah terdaftar. Data baru bisa dibuka setelah pemilik menyetujuinya.'],
+    ditolak: ['Pendaftaran ditolak', 'Akun <b>{E}</b> tidak disetujui. Hubungi pemilik bila ini keliru.'],
+    dicabut: ['Akses dicabut', 'Akun <b>{E}</b> tidak lagi terdaftar sebagai admin. Hubungi pemilik bila ini keliru.']
+  };
+  function renderNoAccess(user, why) {
     lockScreen();
-    var u = user || {};
+    var m = NO_ACCESS[why] || NO_ACCESS.menunggu;
     document.title = 'Gross Nusa Order';
     $('#view').innerHTML = authShell(
-      '<h1>' + (revoked ? 'Akses dicabut' : 'Belum punya akses') + '</h1>' +
-        '<p class="sub">Akun <b>' + esc(u.email || '') + '</b> ' + (revoked ? 'tidak lagi terdaftar sebagai admin Gross Nusa Order.' : 'belum terdaftar sebagai admin Gross Nusa Order.') + '</p>' +
-        '<p class="auth-p">Kirim kode akses di bawah ini ke salah satu admin. Admin menambahkannya di <b>Pengaturan → Akun &amp; admin → Tambah admin</b>, lalu klik <b>Coba lagi</b>.</p>' +
-        '<div class="uid-box"><code id="uid-code">' + esc(u.uid || '') + '</code>' +
-        '<button type="button" class="btn sm" data-act="copy-uid" data-uid="' + esc(u.uid || '') + '">' + icon('copy') + 'Salin</button></div>' +
-        '<div class="row-btns mt"><button type="button" class="btn primary" data-act="reload">' + icon('refresh') + 'Coba lagi</button>' +
+      '<h1>' + m[0] + '</h1><p class="auth-p">' + m[1].replace('{E}', esc((user || {}).email || '')) + '</p>' +
+        '<div class="row-btns mt"><button type="button" class="btn primary" data-act="reload">' + icon('refresh') + (why === 'verifikasi' ? 'Saya sudah verifikasi' : 'Periksa lagi') + '</button>' +
+        (why === 'verifikasi' ? '<button type="button" class="btn" data-act="resend-verify">Kirim ulang email</button>' : '') +
         '<button type="button" class="btn" data-act="logout">' + icon('logout') + 'Keluar</button></div>'
     );
   }
@@ -2373,6 +2382,12 @@
       state.lastBackup = GNG.cloud.meta('lastBackup') || state.lastBackup;
       if (r === 'settings') updateStorageInfo();
     }
+    if (ids.some(function (id) { return /^legal|^master$/.test(id); })) {
+      GNG.legal = GNG.cloud.readMeta('legal') || {};
+      state.master = GNG.cloud.readMeta('master') || null;
+      if (r === 'settings') renderLegalSlots();
+      else if (r === 'editor') renderPreviewSoon();
+    }
     var setChanged = ids.indexOf('settings') >= 0 || ids.indexOf('letterhead') >= 0;
     if (setChanged && !settingsDirty) {
       state.settings = GNG.cloud.buildSettings();
@@ -2392,7 +2407,7 @@
   }
   function onCloudError(e) {
     if (e && e.code === 'permission-denied') {
-      renderNoAccess(GNG.cloud.userInfo(), true);
+      renderNoAccess(GNG.cloud.userInfo(), 'dicabut');
       return;
     }
     toast('Gagal sinkron dengan server: ' + GNG.cloud.errorText(e), 'danger', 9000);
@@ -2524,7 +2539,28 @@
     },
     logout: logout,
     'change-pw': changePasswordDialog,
-    'add-admin': addAdminDialog,
+    approve: function (el) {
+      decide(el, GNG.cloud.approve, 'sekarang admin.');
+    },
+    reject: function (el) {
+      decide(el, GNG.cloud.reject, 'ditolak.');
+    },
+    'show-register': function () {
+      renderLogin(true);
+    },
+    'show-login': function () {
+      renderLogin();
+    },
+    'resend-verify': async function (el) {
+      el.disabled = true;
+      try {
+        await GNG.cloud.resendVerification();
+        toast('Email verifikasi dikirim ulang. Periksa juga folder Spam.', 'ok', 6000);
+      } catch (e) {
+        toast(errText(e), 'danger', 7000);
+      }
+      el.disabled = false;
+    },
     'remove-admin': removeAdmin,
     'pw-forgot': forgotPassword,
     'pw-toggle': function (el) {
@@ -2535,19 +2571,6 @@
       el.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
       el.classList.toggle('on', show);
       inp.focus();
-    },
-    'copy-uid': function (el) {
-      var v = el.dataset.uid || '';
-      var done = function () {
-        toast('Kode akses disalin.', 'ok');
-      };
-      var manual = function () {
-        var code = $('#uid-code');
-        if (code) window.getSelection().selectAllChildren(code);
-        toast('Tekan Ctrl+C untuk menyalin kode yang sudah dipilih.', 'info', 5000);
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, manual);
-      else manual();
     },
     'show-remote': function () {
       rerenderView();
@@ -2692,19 +2715,21 @@
       });
     }
   }
-  async function bootLocal() {
-    try {
-      await GNG.store.init();
-      await loadState();
-    } catch (e) {
-      console.error(e);
-      $('#view').innerHTML = '<div class="page"><div class="card empty-card"><h2>Gagal memuat data</h2><p>' + esc(e.message || e) + '</p></div></div>';
-      return;
-    }
-    state.ready = true;
-    await route();
-    if (GNG.store.volatile) toast('Penyimpanan browser tidak tersedia. Data hanya tersimpan sementara.', 'danger', 9000);
-    GNG.store.persist();
+  /* Data dari versi lama (sebelum ada login) masih ada di browser ini: tawarkan pindah ke server. */
+  async function offerMigration(local) {
+    if (!GNG.cloud.isEmpty()) return;
+    await local.init();
+    var data = await local.exportBackup();
+    if (!data.settings && !data.orders.length) return;
+    var ok = await confirmBox(
+      'Pindahkan data dari browser ini?',
+      '<p>Browser ini menyimpan <b>' + data.orders.length + ' order</b> dan pengaturan ' + esc(GNG.company.name) + ' dari sebelum ada login. Server masih kosong.</p><p>Data disalin ke server. Salinan di browser ini tidak dihapus.</p>',
+      'Pindahkan'
+    );
+    if (!ok) return;
+    await GNG.store.importBackup(data, 'replace');
+    await reloadState();
+    toast('Data dipindahkan ke server.', 'ok', 6000);
   }
   async function bootCloud() {
     state.cloud = true;
@@ -2733,17 +2758,22 @@
       return;
     }
     if (!access.ok) {
-      renderNoAccess(user);
+      renderNoAccess(user, access.why);
       return;
     }
-    state.user = { uid: user.uid, email: user.email || '' };
+    state.user = { uid: user.uid, email: user.email || '', role: access.role };
+    if (!GNG.company) {
+      renderPicker();
+      return;
+    }
+    var local = GNG.store;
     GNG.store = GNG.cloud.store;
     try {
       await GNG.cloud.start({ orders: onRemoteOrders, app: onRemoteApp, error: onCloudError });
       await loadState();
     } catch (e) {
       console.error(e);
-      if (e && e.code === 'permission-denied') renderNoAccess(user);
+      if (e && e.code === 'permission-denied') renderNoAccess(user, 'dicabut');
       else renderFatal('Gagal memuat data', GNG.cloud.errorText(e), true);
       return;
     }
@@ -2762,15 +2792,23 @@
     document.body.classList.remove('locked');
     document.title = 'Gross Nusa Order — ' + GNG.company.name;
     renderSideUser();
+    try {
+      await offerMigration(local);
+      await loadRequests();
+    } catch (e) {
+      toast(errText(e), 'danger', 7000);
+    }
     await route();
     if (access.offline) toast('Sedang offline: menampilkan data terakhir di komputer ini. Perubahan dikirim otomatis saat online.', 'warn', 8000);
   }
   function renderPicker() {
+    document.body.classList.remove('locked');
     document.body.classList.add('picking');
+    document.title = 'Gross Nusa Order';
     var d = document.createElement('main');
     d.className = 'pick';
     d.innerHTML =
-      '<div class="in"><a class="home" href="../index.html">Kembali ke website</a><h1>Order atas nama perusahaan mana?</h1>' +
+      '<div class="in"><div class="pick-top"><a class="home" href="../index.html">Kembali ke website</a><span>' + esc(state.user.email) + ' <button type="button" class="linkish" data-act="logout">Keluar</button></span></div><h1>Order atas nama perusahaan mana?</h1>' +
       '<p>Kop surat, rekening, nomor dokumen, dan legalitas mengikuti perusahaan yang dipilih. Data tiap perusahaan disimpan terpisah.</p><div class="pick-g">' +
       Object.keys(GNG.COMPANIES).map(function (k) {
         var c = GNG.COMPANIES[k];
@@ -2779,14 +2817,10 @@
     document.body.appendChild(d);
   }
   async function boot() {
-    if (!GNG.company) {
-      renderPicker();
-      setupPWA();
-      return;
+    if (GNG.company) {
+      $('.brand b').textContent = GNG.company.pendek;
+      $('.brand span').textContent = GNG.company.bidang;
     }
-    document.title = 'Gross Nusa Order — ' + GNG.company.name;
-    $('.brand b').textContent = GNG.company.pendek;
-    $('.brand span').textContent = GNG.company.bidang;
     state.print = loadPrintPref();
     applyPageCss();
     document.addEventListener('submit', onSubmit);
@@ -2817,8 +2851,8 @@
       flushSave();
     });
     setupPWA();
-    if (GNG.cloud && GNG.cloud.enabled()) await bootCloud();
-    else await bootLocal();
+    if (GNG.cloud.enabled()) await bootCloud();
+    else renderFatal('Login belum diaktifkan', 'Proyek Firebase belum dihubungkan, jadi halaman order dikunci. Langkahnya ada di PANDUAN.md.');
   }
 
   GNG.app = { state: state, route: route };

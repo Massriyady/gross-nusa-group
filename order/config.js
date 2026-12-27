@@ -3,7 +3,8 @@
  *
  * File ini bisa dibaca publik di GitHub. Karena itu NPWP, nomor rekening, nama direktur,
  * dan gambar NIB / SK PKP / NPWP TIDAK ditulis di sini. Isi lewat menu Pengaturan, atau
- * impor file "paket data" perusahaan. Semuanya tersimpan di browser komputer Anda.
+ * impor file "paket data" perusahaan. Semuanya tersimpan di Firebase dan hanya terbaca akun
+ * yang sudah disetujui. Password juga tidak boleh ditulis di file mana pun di folder ini.
  */
 (function () {
   'use strict';
@@ -51,7 +52,24 @@
   });
 
   GNG.config = {
-    APP_VERSION: '1.0.0',
+    APP_VERSION: '1.1.0',
+
+    /*
+     * Proyek Firebase untuk login dan data bersama. Salin dari Firebase Console:
+     * Project settings > General > Your apps > SDK setup and configuration > Config.
+     * Nilai ini memang dirancang tampil di website, bukan rahasia. Data dijaga oleh
+     * login dan Aturan Firestore. Selama kosong, halaman order terkunci.
+     */
+    FIREBASE: {
+      apiKey: 'AIzaSyAUVsGBbxlt1x0sZP4eIYDWmSN3mSrxmwU',
+      authDomain: 'gross-nusa-order.firebaseapp.com',
+      projectId: 'gross-nusa-order',
+      storageBucket: 'gross-nusa-order.firebasestorage.app',
+      messagingSenderId: '539459327697',
+      appId: '1:539459327697:web:554d7786a50413fb3c17f0'
+    },
+    FIREBASE_SDK: 'https://www.gstatic.com/firebasejs/13.5.1/',
+
     EXCELJS_URL: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
     PDFJS_URL: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
     PDFJS_WORKER: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
@@ -155,5 +173,5 @@
       cancelled: { label: 'Batal', tone: 'danger' }
     }
   };
-  GNG.legal = {}; // { nib: {no, pages: [dataURL]}, pkp: …, npwp: … } — dimuat dari browser
+  GNG.legal = {}; // { nib: {no, pages: [dataURL]}, pkp: …, npwp: … } — dimuat dari server
 })();

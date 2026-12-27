@@ -2,10 +2,10 @@
  * Gross Nusa Order — service worker.
  * Menyimpan file aplikasi di komputer agar tetap bisa dibuka tanpa internet.
  * Saat online, file selalu diambil versi terbaru dari server (network-first).
- * Data order TIDAK lewat sini: data ada di IndexedDB browser.
+ * Data order TIDAK lewat sini: data diambil langsung dari Firebase (login wajib).
  * Naikkan VERSION setiap kali ada perubahan file supaya cache lama dibersihkan.
  */
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 var CACHE = 'gng-order-' + VERSION;
 var RUNTIME = 'gng-order-runtime';
 var EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
@@ -18,6 +18,7 @@ var SHELL = [
   'config.js',
   'util.js',
   'store.js',
+  'cloud.js',
   'docs.js',
   'lampiran.js',
   'excel.js',
@@ -28,8 +29,8 @@ var SHELL = [
   'icon-512.png',
   '../assets/logo-tech.png'
 ];
-// Pustaka dari CDN (versi tetap, aman disimpan lama): ExcelJS dan pdf.js.
-var CDN_ORIGINS = ['https://cdn.jsdelivr.net'];
+// Pustaka dari CDN (versi tetap, aman disimpan lama): ExcelJS, pdf.js, dan modul Firebase.
+var CDN_ORIGINS = ['https://cdn.jsdelivr.net', 'https://www.gstatic.com'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
