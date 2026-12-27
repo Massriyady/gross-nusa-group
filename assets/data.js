@@ -100,7 +100,7 @@ window.SITE = {
         { icon: 'fiber', nama: 'Material serat alam', teks: 'Penyiapan serat alam sebagai bahan penguat komposit.', foto: 'tani-serat' },
         { icon: 'panel', nama: 'Produksi komposit', teks: 'Pembuatan produk komposit berbasis serat alam sesuai kebutuhan pelanggan.', foto: 'tani-komposit' }
       ],
-      galeri: [['tani-1', 'Dokumentasi 1'], ['tani-2', 'Dokumentasi 2'], ['tani-3', 'Dokumentasi 3'], ['tani-4', 'Dokumentasi 4']]
+      galeri: [['tani-1', 'Perendaman serat alam'], ['tani-2', 'Penjemuran serat alam'], ['tani-3', 'Mesin press komposit'], ['tani-4', 'Panel komposit serat alam']]
     }
   ],
 
