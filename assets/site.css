@@ -205,7 +205,7 @@ nav li:last-child:hover > .sub, nav li:last-child:focus-within > .sub { transfor
 .aksi .garis:hover { background: var(--abu); }
 
 /* ---------- company profile (web dan PDF) ---------- */
-.cp-logo { width: 104px; height: 104px; margin-bottom: 22px; padding: 4px; border-radius: 50%; background: #fff; }
+.cp-logo { display: none; width: 104px; height: 104px; margin-bottom: 22px; padding: 4px; border-radius: 50%; background: #fff; }
 .cp-h { color: #fff; background: var(--tech); }
 .cp-h.an-tangguh { background: var(--tangguh); }
 .cp-h.an-tani { background: var(--tani); }
@@ -301,6 +301,7 @@ nav li:last-child:hover > .sub, nav li:last-child:focus-within > .sub { transfor
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .top, .foot, .copy, .wa, .ajak, .cp .pill { display: none !important; }
   .cp { font-size: 13px; }
+  .cp-logo { display: block; }
   .cp .lb { position: relative; width: 210mm; height: 296.5mm; min-height: 0; max-height: none; overflow: hidden; break-after: page; }
   .cp .lb:last-child { break-after: auto; }
   .cp .wrap { padding-inline: 16mm; }
