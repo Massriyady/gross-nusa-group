@@ -212,6 +212,7 @@ nav li:last-child:hover > .sub, nav li:last-child:focus-within > .sub { transfor
 @media (max-width: 820px) {
   .anak, .dua, .teks, .vm, .kantor { grid-template-columns: minmax(0, 1fr); }
   .an-pic { aspect-ratio: 16 / 9; }
+  .bg-foto[src*="hero-tech"] { object-position: 82% 50%; } /* operator tetap terlihat di layar sempit */
   .gal { grid-template-columns: 1fr 1fr; }
   .hero-t { background: linear-gradient(180deg, rgba(12, 10, 40, .88), rgba(12, 10, 40, .7) 84px, transparent 170px), linear-gradient(90deg, rgba(12, 10, 40, .8), rgba(12, 10, 40, .4)); }
   .pc-in { grid-template-columns: minmax(0, 1fr); padding: 24px 20px 84px; }

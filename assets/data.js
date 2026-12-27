@@ -50,7 +50,7 @@ window.SITE = {
         { icon: 'lathe', nama: 'Lathe (bubut)', teks: 'Pembubutan shaft, baut khusus, flange, dan part silindris, presisi maupun non-presisi.', foto: 'tech-bubut' },
         { icon: 'mill', nama: 'Frais & milling', teks: 'Pengefraisan part kustom dengan mesin CNC dan konvensional sesuai gambar kerja.', foto: 'tech-milling' },
         { icon: 'gear', nama: 'Mesin industri', teks: 'Pembuatan hingga commissioning mesin pencacah plastik, penggiling dan pencuci buah kopi, serta ekstraksi serat bambu.', foto: 'tech-pencacah' },
-        { icon: 'wrench', nama: 'Reparasi & perawatan', teks: 'Reparasi produk logam pabrikasi dan perawatan mesin perkakas.', foto: 'tech-mesin-cnc' },
+        { icon: 'wrench', nama: 'Reparasi & perawatan', teks: 'Reparasi produk logam pabrikasi dan perawatan mesin perkakas.', foto: 'tech-perawatan' },
         { icon: 'box', nama: 'Pengadaan part', teks: 'Pengadaan komponen mesin, alat, dan bahan industri, termasuk pintu cold storage dan partisi ruangan.', foto: 'tech-sliding-door' }
       ],
       galeri: [
@@ -80,7 +80,7 @@ window.SITE = {
         { icon: 'build', nama: 'Pekerjaan sipil', teks: 'Pembangunan dan renovasi gedung, struktur, serta pekerjaan akhir.', foto: 'tangguh-sipil' },
         { icon: 'brick', nama: 'Material bangunan', teks: 'Pengadaan besi, bata ringan, semen, pipa, dan material bangunan lainnya.', foto: 'tangguh-material' }
       ],
-      galeri: [['tangguh-1', 'Proyek 1'], ['tangguh-2', 'Proyek 2'], ['tangguh-3', 'Proyek 3'], ['tangguh-4', 'Proyek 4']]
+      galeri: [['tangguh-1', 'Pemasangan rangka plafon'], ['tangguh-2', 'Pemasangan exhaust hood'], ['tangguh-3', 'Koridor gedung']]
     },
     {
       key: 'tani',
