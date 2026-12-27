@@ -165,12 +165,18 @@
     await fb.auth.setPersistence(auth, fb.auth.browserSessionPersistence);
     setLS(REMEMBER_KEY, '0');
     var cred = await fb.auth.createUserWithEmailAndPassword(auth, String(email || '').trim(), password);
-    try {
-      await fb.auth.sendEmailVerification(cred.user);
-    } catch (e) {
-      console.warn('[GNG] email verifikasi belum terkirim:', e); // bisa dikirim ulang dari layar berikutnya
-    }
     return cred.user;
+  }
+  /* Kirim otomatis sekali per sesi; selebihnya lewat tombol "Kirim ulang email". */
+  async function sendFirstVerification(user) {
+    var key = 'gng-verif-' + user.uid;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      await fb.auth.sendEmailVerification(user);
+      sessionStorage.setItem(key, '1');
+    } catch (e) {
+      console.warn('[GNG] email verifikasi belum terkirim:', e);
+    }
   }
   async function resendVerification() {
     if (!auth || !auth.currentUser) throw new Error('Belum login.');
@@ -216,35 +222,47 @@
   /*
    * Buka database untuk user yang sudah login lalu cek haknya.
    * Hasil: { ok, role } atau { ok: false, why: 'verifikasi' | 'menunggu' | 'ditolak' | 'dicabut' }
+   * Pendaftar biasa tidak perlu verifikasi email: ia langsung menunggu persetujuan pemilik.
+   * Email pemilik wajib diverifikasi sekali, supaya orang lain tidak bisa mendaftar memakai
+   * alamat itu lalu mendapat hak menyetujui. Daftar emailnya hanya ada di Aturan Firestore.
    */
   async function openForUser(user) {
     openDb();
     var f = fb.fs;
     try {
       if (!user.emailVerified) await withTimeout(fb.auth.reload(user), 20000);
-      if (!user.emailVerified) return { ok: false, why: 'verifikasi' };
-      var tok = await withTimeout(user.getIdTokenResult(), 20000);
-      if (!tok.claims.email_verified) await withTimeout(user.getIdToken(true), 20000);
+      if (user.emailVerified) {
+        var tok = await withTimeout(user.getIdTokenResult(), 20000);
+        if (!tok.claims.email_verified) await withTimeout(user.getIdToken(true), 20000);
+      }
 
       var ref = f.doc(db, 'admins', user.uid);
       var snap = await withTimeout(f.getDoc(ref), 20000);
-      if (snap.exists()) {
-        setLS(ADMIN_KEY, user.uid);
-        return { ok: true, role: snap.data().role || 'admin' };
-      }
-      setLS(ADMIN_KEY, null);
-      // Aturan Firestore hanya meloloskan langkah ini untuk email pemilik.
-      try {
-        await withTimeout(f.setDoc(ref, { role: 'pemilik', email: user.email || '', addedAt: new Date().toISOString() }), 20000);
-        setLS(ADMIN_KEY, user.uid);
-        return { ok: true, role: 'pemilik' };
-      } catch (e) {
-        if (!e || e.code !== 'permission-denied') throw e;
-      }
+      var role = snap.exists() ? snap.data().role || 'admin' : '';
+      setLS(ADMIN_KEY, role ? user.uid : null);
       var req = f.doc(db, 'pendaftar', user.uid);
+      if (role !== 'pemilik' && user.emailVerified) {
+        // Aturan Firestore hanya meloloskan langkah ini untuk email pemilik.
+        try {
+          await withTimeout(f.setDoc(ref, { role: 'pemilik', email: user.email || '', addedAt: new Date().toISOString() }), 20000);
+          await withTimeout(f.deleteDoc(req), 20000);
+          setLS(ADMIN_KEY, user.uid);
+          return { ok: true, role: 'pemilik' };
+        } catch (e) {
+          if (!e || e.code !== 'permission-denied') throw e;
+        }
+      }
+      if (role) return { ok: true, role: role };
       var rs = await withTimeout(f.getDoc(req), 20000);
       if (rs.exists()) return { ok: false, why: rs.data().status || 'menunggu' };
-      await withTimeout(f.setDoc(req, { email: user.email || '', status: 'menunggu', at: new Date().toISOString() }), 20000);
+      try {
+        await withTimeout(f.setDoc(req, { email: user.email || '', status: 'menunggu', at: new Date().toISOString() }), 20000);
+      } catch (e) {
+        // Aturan menolak email pemilik yang belum diverifikasi masuk ke daftar tunggu.
+        if (!e || e.code !== 'permission-denied' || user.emailVerified) throw e;
+        await sendFirstVerification(user);
+        return { ok: false, why: 'verifikasi' };
+      }
       return { ok: false, why: 'menunggu' };
     } catch (e) {
       // offline: izinkan jika komputer ini pernah memverifikasi admin yang sama

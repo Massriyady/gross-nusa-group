@@ -1609,7 +1609,7 @@
         '<h3 class="sub-h">Daftar admin</h3>' +
         '<div class="admin-list" id="admin-list"><div class="admin-row muted">Memuat…</div></div>' +
         (isOwner() ? '<h3 class="sub-h mt">Pendaftar</h3><div class="admin-list" id="request-list"></div>' : '') +
-        '<p class="hint">Hanya akun di daftar admin yang bisa membuka dan mengubah data ketiga perusahaan. Orang baru mendaftar sendiri lewat halaman masuk, lalu pemilik menyetujuinya di sini.</p>'
+        '<p class="hint">Hanya akun di daftar admin yang bisa membuka dan mengubah data ketiga perusahaan. Orang baru mendaftar sendiri lewat halaman masuk, lalu menunggu persetujuan. Hanya akun pemilik yang bisa menyetujui, menolak, dan mencabut. Emailnya tidak diperiksa otomatis, jadi pastikan dulu ke orangnya sebelum menyetujui.</p>'
     );
   }
   function isOwner() {
@@ -2283,8 +2283,8 @@
     }
   }
   var NO_ACCESS = {
-    verifikasi: ['Verifikasi email Anda', 'Kami mengirim link ke <b>{E}</b>. Klik link di email itu, lalu kembali ke sini dan klik <b>Saya sudah verifikasi</b>. Bila tidak ada, periksa folder Spam.'],
-    menunggu: ['Menunggu persetujuan', 'Akun <b>{E}</b> sudah terdaftar. Data baru bisa dibuka setelah pemilik menyetujuinya.'],
+    verifikasi: ['Verifikasi email pemilik', 'Alamat ini terdaftar sebagai pemilik, jadi perlu dipastikan sekali. Kami mengirim link ke <b>{E}</b>. Klik link di email itu, lalu kembali ke sini dan klik <b>Saya sudah verifikasi</b>. Bila tidak ada, periksa folder Spam.'],
+    menunggu: ['Menunggu persetujuan', 'Akun <b>{E}</b> sudah terdaftar. Anda tidak perlu konfirmasi apa pun. Data bisa dibuka setelah pemilik menyetujui akun ini.'],
     ditolak: ['Pendaftaran ditolak', 'Akun <b>{E}</b> tidak disetujui. Hubungi pemilik bila ini keliru.'],
     dicabut: ['Akses dicabut', 'Akun <b>{E}</b> tidak lagi terdaftar sebagai admin. Hubungi pemilik bila ini keliru.']
   };

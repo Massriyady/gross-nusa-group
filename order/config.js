@@ -52,7 +52,7 @@
   });
 
   GNG.config = {
-    APP_VERSION: '1.1.0',
+    APP_VERSION: '1.2.0',
 
     /*
      * Proyek Firebase untuk login dan data bersama. Salin dari Firebase Console:
