@@ -454,6 +454,154 @@
     });
   }
 
+  /* Pemilik menunjuk admin sebagai Manajer (boleh menyetujui pengeluaran) atau mengembalikannya. */
+  function setRole(uid, email, role) {
+    return withTimeout(fb.fs.setDoc(fb.fs.doc(db, 'admins', uid), { role: role, email: email, roleBy: (userInfo() || {}).email || '' }, { merge: true }), 20000);
+  }
+
+  // ---------- payroll & kas ----------
+  /* Transaksi hanya bisa diubah saat online: setiap langkah membaca data terbaru di server dulu,
+     lalu diperiksa lagi oleh Aturan Firestore (siapa, kapan, dan status sebelumnya). */
+  function plain(v) {
+    if (v && typeof v.toDate === 'function') return v.toDate().toISOString();
+    if (Array.isArray(v)) return v.map(plain);
+    if (v && typeof v === 'object') {
+      var o = {};
+      Object.keys(v).forEach(function (k) {
+        o[k] = plain(v[k]);
+      });
+      return o;
+    }
+    return v;
+  }
+  function ttd(x) {
+    var u = auth.currentUser;
+    return Object.assign({ uid: u.uid, oleh: u.email, pada: fb.fs.serverTimestamp() }, x);
+  }
+  function jejak(aksi, ket) {
+    return { at: new Date().toISOString(), oleh: auth.currentUser.email, aksi: aksi, ket: ket || '' };
+  }
+  function perluOnline() {
+    if (!navigator.onLine) throw new Error('Sedang offline. Transaksi kas hanya bisa disimpan saat ada internet.');
+  }
+  function tulisBukti(tulis, kasId, halaman) {
+    (halaman || []).forEach(function (h) {
+      tulis(fb.fs.doc(col('bukti'), h.id), ttd({ kas: kasId, url: h.url }));
+    });
+  }
+  function ubahKas(id, fn) {
+    perluOnline();
+    var ref = fb.fs.doc(col('kas'), id);
+    return withTimeout(
+      fb.fs.runTransaction(db, async function (tx) {
+        var s = await tx.get(ref);
+        if (!s.exists()) throw new Error('Transaksi ini sudah dihapus.');
+        var d = s.data();
+        var ket = fn(d, tx);
+        d.riwayat = d.riwayat.concat(jejak(ket[0], ket[1]));
+        d.ubah = fb.fs.serverTimestamp();
+        tx.set(ref, d);
+      }),
+      45000
+    );
+  }
+  function syarat(ok, pesan) {
+    if (!ok) throw new Error(pesan || 'Status transaksi sudah berubah. Buka lagi untuk melihat yang terbaru.');
+  }
+  var kas = {
+    start: function (onChange, onError) {
+      unsubs.push(
+        fb.fs.onSnapshot(
+          col('kas'),
+          function (snap) {
+            onChange(
+              snap.docChanges().map(function (ch) {
+                return { type: ch.type, id: ch.doc.id, data: ch.type === 'removed' ? null : plain(ch.doc.data({ serverTimestamps: 'estimate' })) };
+              })
+            );
+          },
+          onError
+        )
+      );
+    },
+    tambah: function (d, halaman) {
+      perluOnline();
+      var b = fb.fs.writeBatch(db);
+      tulisBukti(b.set.bind(b), d.id, halaman);
+      b.set(
+        fb.fs.doc(col('kas'), d.id),
+        Object.assign({}, d, { versi: 1, pengaju: ttd(), ubah: fb.fs.serverTimestamp(), riwayat: [jejak(d.arah === 'in' ? 'Dicatat' : 'Diajukan', '')] })
+      );
+      return withTimeout(b.commit(), 60000);
+    },
+    /* versi: versi yang dibuka di formulir; bila sudah diubah orang lain, simpan dibatalkan */
+    ubah: function (id, isi, versi, ket, halaman) {
+      return ubahKas(id, function (d, tx) {
+        syarat(d.versi === versi && ['diajukan', 'ditolak', 'diterima'].indexOf(d.status) >= 0);
+        var ulang = d.status === 'ditolak';
+        ['putusan', 'bayar', 'batal'].forEach(function (k) {
+          delete d[k];
+        });
+        Object.assign(d, isi, { versi: d.versi + 1, status: d.arah === 'in' ? 'diterima' : 'diajukan' });
+        tulisBukti(tx.set.bind(tx), id, halaman);
+        return [ulang ? 'Diajukan ulang' : 'Diubah', ket];
+      });
+    },
+    putuskan: function (id, versi, hasil, catatan) {
+      return ubahKas(id, function (d) {
+        syarat(d.versi === versi && (d.status === 'diajukan' || (d.status === 'disetujui' && hasil === 'ditolak')));
+        d.status = hasil;
+        d.putusan = ttd({ hasil: hasil, catatan: catatan || '', versi: versi });
+        return [hasil === 'disetujui' ? 'Disetujui' : 'Ditolak', catatan];
+      });
+    },
+    bayar: function (id, tgl, metode, halaman) {
+      return ubahKas(id, function (d, tx) {
+        syarat(d.status === 'disetujui');
+        d.status = 'dibayar';
+        d.bayar = ttd({ tgl: tgl, metode: metode || '', bukti: (halaman || []).map(function (h) { return h.id; }) });
+        tulisBukti(tx.set.bind(tx), id, halaman);
+        return ['Dibayar', (metode || '') + ' ' + tgl];
+      });
+    },
+    batalBayar: function (id, alasan) {
+      return ubahKas(id, function (d) {
+        syarat(d.status === 'dibayar');
+        d.status = 'disetujui';
+        delete d.bayar;
+        return ['Pembayaran dibatalkan', alasan];
+      });
+    },
+    batalkan: function (id, alasan) {
+      return ubahKas(id, function (d) {
+        syarat(['diajukan', 'ditolak', 'diterima'].indexOf(d.status) >= 0);
+        d.status = 'batal';
+        d.batal = ttd({ alasan: alasan });
+        return ['Dibatalkan', alasan];
+      });
+    },
+    /* Bukti dicari di server, karena bukti lama bisa sudah tidak tercantum (pembayaran dibatalkan atau foto diganti). */
+    hapus: async function (id) {
+      perluOnline();
+      var s = await withTimeout(fb.fs.getDocs(fb.fs.query(col('bukti'), fb.fs.where('kas', '==', id))), 60000);
+      var b = fb.fs.writeBatch(db);
+      s.docs.forEach(function (x) {
+        b.delete(x.ref);
+      });
+      b.delete(fb.fs.doc(col('kas'), id));
+      return withTimeout(b.commit(), 30000);
+    },
+    bukti: function (ids) {
+      return Promise.all(
+        ids.map(async function (x) {
+          var s = await withTimeout(fb.fs.getDoc(fb.fs.doc(col('bukti'), x)), 30000);
+          var url = s.exists() ? s.data().url : '';
+          return /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(url) ? url : '';
+        })
+      );
+    }
+  };
+
   // ---------- penyimpanan (antarmuka sama dengan GNG.store lokal) ----------
   function orderRef(id) {
     return fb.fs.doc(col('orders'), id);
@@ -659,6 +807,8 @@
     approve: approve,
     reject: reject,
     removeAdmin: removeAdmin,
+    setRole: setRole,
+    kas: kas,
     errorText: errorText,
     pending: function () {
       return pending;

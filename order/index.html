@@ -12,13 +12,17 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="doc.css">
+  <link rel="stylesheet" href="keuangan.css">
   <script defer src="config.js"></script>
   <script defer src="util.js"></script>
   <script defer src="store.js"></script>
   <script defer src="cloud.js"></script>
   <script defer src="docs.js"></script>
+  <script defer src="coretax.js"></script>
   <script defer src="lampiran.js"></script>
   <script defer src="excel.js"></script>
+  <script defer src="kas.js"></script>
+  <script defer src="keuangan.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -36,6 +40,10 @@
         <a href="#/order/new" data-nav="new" title="Order baru">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           <span>Order Baru</span>
+        </a>
+        <a href="#/keuangan" data-nav="keuangan" title="Payroll & kas">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1M16.5 14h.01"/></svg>
+          <span>Payroll &amp; Kas</span><i class="nav-n" id="kas-n" hidden></i>
         </a>
         <a href="#/settings" data-nav="settings" title="Pengaturan">
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>

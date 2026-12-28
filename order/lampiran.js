@@ -15,38 +15,15 @@
     return String(s || '').replace(/\D/g, '');
   }
   function fakturCalc(order) {
-    var u = U();
-    var t = u.calcTotals(order);
-    var f = order.efaktur || {};
-    var kode = f.kode || (t.ppnPct === 12 ? '01' : '04');
-    var nilaiLain = kode === '04';
-    var dpp = nilaiLain ? Math.round((t.dpp * 11) / 12) : t.dpp;
-    var ppn = Math.round(((nilaiLain ? (t.dpp * 11) / 12 : t.dpp) * 12) / 100);
-    var dipungut = kode !== '07' && kode !== '08';
-    return { t: t, kode: kode, nilaiLain: nilaiLain, dpp: dpp, ppn: ppn, dipungut: dipungut, beda: dipungut && Math.abs(ppn - t.ppn) > 1 };
-  }
-  /* Hal yang perlu dibereskan sebelum data disalin ke Coretax. */
-  function fakturIssues(order, settings) {
-    var x = settings.tax || {};
-    var f = order.efaktur || {};
-    var c = fakturCalc(order);
-    var out = [];
-    if (!x.isPkp) out.push('Perusahaan ini belum ditandai PKP, jadi belum boleh menerbitkan faktur pajak.');
-    if (digits(x.npwp).length !== 16) out.push('NPWP penjual belum 16 digit (Pengaturan).');
-    if (!x.address) out.push('Alamat pajak penjual belum diisi (Pengaturan).');
-    if (digits(f.buyerNpwp).length !== 16 && digits(f.buyerNik).length !== 16) out.push('NPWP atau NIK pembeli belum 16 digit.');
-    if (!f.buyerAddress) out.push('Alamat pembeli belum diisi.');
-    if (c.beda) out.push('PPN faktur ' + U().fmtRp(c.ppn) + ' berbeda dari PPN invoice ' + U().fmtRp(c.t.ppn) + '. Periksa persentase PPN dan kode transaksi.');
-    return out;
+    var c = GNG.coretax.calc(order);
+    return { t: U().calcTotals(order), kode: c.kode, nilaiLain: c.nilaiLain, dpp: c.sum.other / 100, ppn: c.sum.vat / 100 };
   }
   function rp(n) {
     var p = (Math.round((Number(n) || 0) * 100) / 100).toFixed(2).split('.');
     return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1];
   }
 
-  function page(cls, inner) {
-    return '<div class="doc-page ' + cls + '">' + inner + '</div>';
-  }
+  var page = GNG.docs.page;
 
   function renderEfaktur(ctx) {
     var u = U();
@@ -63,10 +40,10 @@
       .map(function (it, i) {
         var line = u.lineTotal(it);
         return (
-          '<tr><td class="ctr">' + (i + 1) + '</td><td class="ctr">' + e(x.goodsCode || '000000') + '</td>' +
-          '<td>' + e([it.name, it.desc].filter(function (s) { return s && s !== '-'; }).join(' ')) +
-          '<br>Rp ' + rp(u.parseMoney(it.price)) + ' x ' + rp(u.parseNum(it.qty)) + ' ' + e(it.unit) +
-          '<br>Potongan Harga = Rp ' + rp((line * c.t.discPct) / 100) + '<br>PPnBM (0,00%) = Rp 0,00</td>' +
+          '<tr><td class="ctr">' + (i + 1) + '</td><td class="ctr">' + e(GNG.coretax.codeOf(it, x)) + '</td>' +
+          '<td class="txt">' + e([it.name, it.desc].filter(function (s) { return s && s !== '-'; }).join(' ')) +
+          '\nRp ' + rp(u.parseMoney(it.price)) + ' x ' + rp(u.parseNum(it.qty)) + ' ' + e(it.unit) +
+          '\nPotongan Harga = Rp ' + rp((line * c.t.discPct) / 100) + '\nPPnBM (0,00%) = Rp 0,00</td>' +
           '<td class="r">' + rp(line) + '</td></tr>'
         );
       })
@@ -76,16 +53,17 @@
     };
     return page(
       'd-fp',
-      '<div class="fp-wm" aria-hidden="true"><span>DRAF</span></div>' +
+      'Draf e-Faktur',
+      '<div class="fp-wm pg-each" aria-hidden="true"><span>DRAF</span></div>' +
         '<div class="fp-note"><b>DRAF INTERNAL, BUKAN FAKTUR PAJAK.</b> Untuk pemeriksaan data sebelum input di Coretax DJP. Tidak dapat dikreditkan.</div>' +
-        '<div class="fp-box"><div class="fp-title">Draf Faktur Pajak</div>' +
+        '<div class="fp-title">Draf Faktur Pajak</div>' +
         '<div class="fp-row">Kode Transaksi: <b>' + e(c.kode) + '</b>. Nomor Seri Faktur Pajak: diterbitkan oleh Coretax DJP</div>' +
-        '<div class="fp-row">Pengusaha Kena Pajak:</div>' +
+        '<div class="fp-row pg-keep">Pengusaha Kena Pajak:</div>' +
         '<div class="fp-row">Nama : ' + v(x.name) + '<br>Alamat : ' + v(x.address) + '<br>NPWP : ' + v(digits(x.npwp)) + '</div>' +
-        '<div class="fp-row">Pembeli Barang Kena Pajak/Penerima Jasa Kena Pajak:</div>' +
+        '<div class="fp-row pg-keep">Pembeli Barang Kena Pajak/Penerima Jasa Kena Pajak:</div>' +
         '<div class="fp-row">Nama : ' + v(f.buyerName || ctx.customer) + '<br>Alamat : ' + v(f.buyerAddress) + '<br>NPWP : ' + (f.buyerNpwp ? e(digits(f.buyerNpwp)) : f.buyerNik ? '-' : kosong) +
         '<br>NIK : ' + e(digits(f.buyerNik) || '-') + '<br>Email : ' + e(f.buyerEmail || '-') + '</div>' +
-        '<table><colgroup><col style="width:7%"><col style="width:11%"><col style="width:55%"><col style="width:27%"></colgroup>' +
+        '<table class="pg-split"><colgroup><col style="width:12mm"><col style="width:23mm"><col><col style="width:50mm"></colgroup>' +
         '<thead><tr><th>No.</th><th>Kode Barang/ Jasa</th><th>Nama Barang Kena Pajak / Jasa Kena Pajak</th><th>Harga Jual / Penggantian / Uang Muka / Termin (Rp)</th></tr></thead>' +
         '<tbody>' + (rows || '<tr><td colspan="4" class="ctr">Belum ada barang</td></tr>') +
         sum('Harga Jual / Penggantian / Uang Muka / Termin', rp(c.t.subtotal)) +
@@ -95,8 +73,8 @@
         sum('Jumlah PPN (Pajak Pertambahan Nilai)' + (c.kode === '07' ? ', tidak dipungut' : c.kode === '08' ? ', dibebaskan' : ''), rp(c.ppn)) +
         sum('Jumlah PPnBM (Pajak Penjualan atas Barang Mewah)', '0,00') +
         '</tbody></table>' +
-        '<div class="fp-sign"><div>' + e(x.city) + ', ' + e(u.fmtDateID(date)) + '</div><div class="fp-sp">Belum ditandatangani.<br>Tanda tangan elektronik dilakukan di Coretax.</div><div>' + v(x.signer) + '</div></div>' +
-        '<div class="fp-ref">(Referensi: ' + e(f.ref || (o.invoice && o.invoice.no) || '-') + ')</div></div>'
+        '<div class="fp-sign pg-tail pg-keep"><div>' + e(x.city) + ', ' + e(u.fmtDateID(date)) + '</div><div class="fp-sp">Belum ditandatangani.<br>Tanda tangan elektronik dilakukan di Coretax.</div><div>' + v(x.signer) + '</div></div>' +
+        '<div class="fp-ref">(Referensi: ' + e(f.ref || (o.invoice && o.invoice.no) || '-') + ')</div>'
     );
   }
 
@@ -117,10 +95,10 @@
   function renderLegal(k) {
     return function (ctx) {
       var list = pages(k);
-      if (!list.length) return page('d-lg', '<div class="lg-h">' + e(ctx.company.name) + '</div>' + kosong(k));
+      if (!list.length) return page('d-lg', LABEL[k], '<div class="lg-h">' + e(ctx.company.name) + '</div>' + kosong(k));
       return list
-        .map(function (p, i) {
-          return page('d-lg', '<div class="lg-h">' + e(ctx.company.name) + '<span>' + cap(k) + (list.length > 1 ? ' (lembar ' + (i + 1) + ' dari ' + list.length + ')' : '') + '</span></div><img src="' + e(p) + '" alt="">');
+        .map(function (p) {
+          return page('d-lg', LABEL[k], '<div class="lg-h">' + e(ctx.company.name) + '<span>' + cap(k) + '</span></div><div class="lg-img"><img src="' + e(p) + '" alt=""></div>');
         })
         .join('');
     };
@@ -132,12 +110,13 @@
     };
     return page(
       'd-lg satu',
+      'Dokumen legalitas',
       '<div class="d-kop"><img src="' + e(ctx.company.letterhead || C.DEFAULT_LETTERHEAD) + '" alt=""></div><div class="d-title">DOKUMEN LEGALITAS PERUSAHAAN</div><div class="lg-grid">' + cell('nib') + cell('pkp') + cell('npwp') + '</div>'
     );
   }
 
   Object.assign(GNG.docs.RENDER, { efaktur: renderEfaktur, nib: renderLegal('nib'), pkp: renderLegal('pkp'), npwp: renderLegal('npwp'), legal: renderSheet });
-  GNG.lampiran = { LABEL: LABEL, pages: pages, fakturCalc: fakturCalc, fakturIssues: fakturIssues };
+  GNG.lampiran = { LABEL: LABEL, pages: pages, fakturCalc: fakturCalc };
 
   // ---------- unggah: gambar atau PDF menjadi daftar halaman JPEG ----------
   function loadImg(src) {

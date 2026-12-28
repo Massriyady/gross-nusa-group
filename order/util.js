@@ -343,7 +343,10 @@
         cost: 0,
         ship: true,
         delivered: 'Yes',
-        condition: ''
+        condition: '',
+        fpOpt: '', // faktur pajak: '' / 'A' barang, 'B' jasa
+        fpCode: '',
+        fpUnit: ''
       },
       extra || {}
     );
@@ -366,7 +369,7 @@
       do: { no: '', date: '', poNumber: '', driverName: '', policeNumber: '', driverContact: '', senderName: '', recipientName: '' },
       bast: { no: '', date: '', picName: '', picPhone: '', pihak1: '', pihak2: '' },
       kuitansi: { no: '', date: '', receivedFrom: '', forPayment: '', amount: '' },
-      efaktur: { kode: '', date: '', buyerName: '', buyerNpwp: '', buyerNik: '', buyerAddress: '', buyerEmail: '', ref: '' },
+      efaktur: { kode: '', date: '', buyerName: '', buyerNpwp: '', buyerNik: '', buyerAddress: '', buyerEmail: '', buyerTku: '', ref: '', addInfo: '', facility: '', doc: '', docPeriod: '' },
       memo: ''
     };
   }
@@ -389,7 +392,7 @@
       c.id = uid();
       return newItem(c);
     });
-    ['kode', 'buyerName', 'buyerNpwp', 'buyerNik', 'buyerAddress', 'buyerEmail'].forEach(function (k) {
+    ['kode', 'buyerName', 'buyerNpwp', 'buyerNik', 'buyerAddress', 'buyerEmail', 'buyerTku', 'addInfo', 'facility'].forEach(function (k) {
       n.efaktur[k] = (o.efaktur && o.efaktur[k]) || '';
     });
     n.discountPct = o.discountPct;

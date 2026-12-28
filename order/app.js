@@ -31,8 +31,8 @@
     installPrompt: null,
     printing: false,
     prevTitle: null,
-    print: { paper: 'a4', fit: 'page' }, // pilihan cetak di laptop ini (lihat loadPrintPref)
-    pvFit: null, // hasil penyesuaian kertas untuk pratinjau
+
+    pvPages: 1, // jumlah halaman dokumen di pratinjau
     lastBackup: null,
     lastDeleted: null,
     master: null, // daftar pelanggan & katalog dari paket data
@@ -240,6 +240,7 @@
     if (p[0] === 'order' && p[1] === 'new') return { name: 'new' };
     if (p[0] === 'order' && p[1]) return { name: 'editor', id: decodeURIComponent(p[1]), doc: p[2] };
     if (p[0] === 'settings') return { name: 'settings' };
+    if (p[0] === 'keuangan') return { name: 'keuangan' };
     return { name: 'home' };
   }
   var routing = false;
@@ -276,6 +277,7 @@
       });
       if (r.name === 'editor') renderEditor(r.id, r.doc);
       else if (r.name === 'settings') renderSettings();
+      else if (r.name === 'keuangan') GNG.keuangan.render();
       else renderHome();
       window.scrollTo(0, 0);
       updateSideMeta();
@@ -626,6 +628,39 @@
       })
       .join('');
   }
+  /* Jenis, kode, dan satuan tiap barang untuk XML Coretax. */
+  function fpRows(o) {
+    var X = GNG.coretax;
+    var list = U.activeItems(o);
+    if (!list.length) return '<tr><td colspan="4" class="muted pad">Isi daftar barang terlebih dahulu.</td></tr>';
+    return list
+      .map(function (it) {
+        var a = ' data-item="' + it.id + '" data-f="';
+        var jasa = it.fpOpt === 'B';
+        var auto = X.unitOf({ unit: it.unit, fpOpt: it.fpOpt });
+        return (
+          '<tr><td><div class="ship-name">' + esc(it.name || '(tanpa nama)') + '</div><div class="sub">' + esc(U.fmtQty(U.parseNum(it.qty)) + ' ' + it.unit) + '</div></td>' +
+          '<td><select class="inp"' + a + 'fpOpt" aria-label="Barang atau jasa"><option value="">Barang</option><option value="B"' + (jasa ? ' selected' : '') + '>Jasa</option></select></td>' +
+          '<td><input class="inp mono"' + a + 'fpCode" inputmode="numeric" maxlength="6" value="' + esc(it.fpCode) + '" placeholder="' + esc(state.settings.tax.goodsCode || '000000') + '" aria-label="Kode barang atau jasa"></td>' +
+          '<td><select class="inp"' + a + 'fpUnit" aria-label="Satuan Coretax"><option value="">Otomatis: ' + esc(X.unitName(auto.code)) + '</option>' +
+          X.UNITS.filter(function (u) {
+            return (jasa ? u.jasa : u.barang) || u.code === it.fpUnit;
+          })
+            .map(function (u) {
+              return '<option value="' + u.code + '"' + (u.code === it.fpUnit ? ' selected' : '') + '>' + esc(u.name) + '</option>';
+            })
+            .join('') +
+          '</select></td></tr>'
+        );
+      })
+      .join('');
+  }
+  function refreshItemTables(o) {
+    var sb = $('#ship-body');
+    if (sb) sb.innerHTML = shipRows(o);
+    var fb = $('#fp-body');
+    if (fb) fb.innerHTML = fpRows(o);
+  }
   function shipRows(o) {
     var list = U.activeItems(o);
     if (!list.length) return '<tr><td colspan="4" class="muted pad">Isi daftar barang terlebih dahulu.</td></tr>';
@@ -799,19 +834,29 @@
     );
     var f = o.efaktur;
     var faktur =
-      '<section class="card ed-card doc-card" data-card="efaktur" data-doc="efaktur"><header class="card-h"><h2><span class="dd dd-efaktur"></span>Draf e-Faktur</h2>' +
+      '<section class="card ed-card doc-card" data-card="efaktur" data-doc="efaktur"><header class="card-h"><h2><span class="dd dd-efaktur"></span>Draf e-Faktur & XML Coretax</h2>' +
       '<div class="card-h-r"><button type="button" class="btn sm ghost" data-act="show-doc" data-doc="efaktur">Lihat</button></div></header><div class="card-b">' +
       '<div data-c="fp-issues"></div><div class="grid g2">' +
       field('Nama pembeli sesuai NPWP', input('efaktur.buyerName', f.buyerName), { help: 'Kosong = nama pelanggan' }) +
       field('Kode transaksi', '<select class="inp" data-bind="efaktur.kode"><option value="">Otomatis dari PPN</option>' +
         C.FAKTUR_KODE.map(function (k) { return '<option value="' + k[0] + '"' + (f.kode === k[0] ? ' selected' : '') + '>' + k[0] + ' - ' + esc(k[1]) + '</option>'; }).join('') + '</select>') +
       field('NPWP pembeli', input('efaktur.buyerNpwp', f.buyerNpwp, { placeholder: '16 digit', cls: 'mono' })) +
+      field('NITKU pembeli', input('efaktur.buyerTku', f.buyerTku, { placeholder: 'kosong = pusat (000000)', cls: 'mono' })) +
       field('NIK pembeli', input('efaktur.buyerNik', f.buyerNik, { placeholder: 'jika tanpa NPWP', cls: 'mono' })) +
       field('Tanggal faktur', input('efaktur.date', f.date, { type: 'date' }), { help: 'Kosong = tanggal invoice' }) +
       field('Email pembeli', input('efaktur.buyerEmail', f.buyerEmail, { type: 'email' })) + '</div>' +
       field('Alamat pembeli sesuai NPWP', textarea('efaktur.buyerAddress', f.buyerAddress, { rows: 2 })) +
       field('Referensi', input('efaktur.ref', f.ref), { help: 'Kosong = nomor invoice' }) +
-      '<p class="hint">Draf ini hanya untuk memeriksa data. Faktur pajak yang sah diterbitkan dan ditandatangani di Coretax DJP.</p></div></section>';
+      '<div data-c="fp-fasilitas" hidden><h3 class="sub-h">Fasilitas PPN (kode 07 dan 08)</h3><div class="grid g2">' +
+      field('Keterangan tambahan', input('efaktur.addInfo', f.addInfo, { placeholder: 'mis. 2 atau TD.00502', cls: 'mono' }), { help: 'Nomor sesuai daftar di template DJP' }) +
+      field('Cap fasilitas', input('efaktur.facility', f.facility, { placeholder: 'mis. 2 atau TD.01102', cls: 'mono' }), { help: 'Nomor sesuai daftar di template DJP' }) +
+      field('Dokumen pendukung', input('efaktur.doc', f.doc, { placeholder: 'jika diminta' })) +
+      field('Periode dokumen pendukung', input('efaktur.docPeriod', f.docPeriod, { placeholder: 'MMYYYY', cls: 'mono' })) + '</div></div>' +
+      '<h3 class="sub-h">Barang / jasa di faktur</h3>' +
+      '<div class="ship-wrap"><table class="ship-ed fp-ed"><thead><tr><th>Nama</th><th class="c-opt">Jenis</th><th class="c-code">Kode</th><th class="c-um">Satuan Coretax</th></tr></thead>' +
+      '<tbody id="fp-body">' + fpRows(o) + '</tbody></table></div>' +
+      '<div class="items-foot"><button type="button" class="btn primary sm" data-act="export-xml">' + icon('download') + 'Unduh XML Coretax</button></div>' +
+      '<p class="hint">Di Coretax: menu e-Faktur, e-Faktur Pajak Keluaran, Impor Data. Faktur baru sah setelah diunggah dan ditandatangani di Coretax DJP.</p></div></section>';
     var memo = card('Catatan internal', 'memo', textarea('memo', o.memo, { rows: 2, placeholder: 'Tidak dicetak. mis. info pembayaran, nomor resi, dll.' }));
 
     var preview =
@@ -835,8 +880,9 @@
       '<button type="button" data-act="print-pack"><b>Paket lengkap</b> (order, e-Faktur, legalitas)</button>' +
       '</div></div>' +
       '<button type="button" class="btn sm" data-act="export-xlsx" title="Unduh 5 sheet seperti file Excel asli">' + icon('sheet') + 'Excel</button>' +
+      '<button type="button" class="btn sm" data-act="export-xml" title="Unduh XML faktur pajak untuk Impor Data di Coretax">' + icon('download') + 'XML Coretax</button>' +
       '</div></div>' +
-      printOpts() +
+      '<div class="pv-opts"><span>Kertas A4 · Arial 12</span><span class="pv-scale" data-c="pv-pages"></span></div>' +
       '<div class="pv-note" data-c="pv-note" hidden></div>' +
       '<div class="pv-viewport" id="pv-viewport"><div class="pv-stage" id="pv-stage"><div class="pv-page" id="pv-page"></div></div></div>' +
       '</aside>';
@@ -937,8 +983,15 @@
     $$('.doc-card').forEach(function (c) {
       c.classList.toggle('current', c.dataset.doc === state.editor.doc);
     });
-    var issues = L.fakturIssues(o, state.settings);
-    setC('fp-issues', null, issues.length ? '<ul class="issues">' + issues.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '');
+    var fp = GNG.coretax.check(o, state.settings);
+    var issues = fp.stop;
+    var daftar = function (list, cls) {
+      return list.length ? '<ul class="issues' + cls + '">' + list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '';
+    };
+    setC('fp-issues', null, (issues.length ? daftar(issues, '') : '<p class="fp-ok">' + icon('check') + 'Data lengkap, XML siap diunduh. DPP ' + U.fmtRp(fp.calc.sum.other / 100) + ', PPN ' + U.fmtRp(fp.calc.sum.vat / 100) + '.</p>') + daftar(fp.info, ' info'));
+    $$('[data-c="fp-fasilitas"]').forEach(function (x) {
+      x.hidden = fp.calc.kode !== '07' && fp.calc.kode !== '08';
+    });
     placeholder('efaktur.buyerName', o.customer.name || 'Nama pelanggan');
     placeholder('efaktur.ref', o.invoice.no || 'Nomor invoice');
     var cur = o[state.editor.doc] || {};
@@ -954,7 +1007,7 @@
         if (need.some(function (k) { return !L.pages(k).length; })) {
           note = '<span>' + icon('info') + 'Ada dokumen legalitas yang belum diunggah.</span><a class="btn xs" href="#/settings">' + icon('upload') + 'Unggah di Pengaturan</a>';
         } else if (state.editor.doc === 'efaktur') {
-          note = '<span>' + icon('info') + (issues.length ? issues.length + ' hal perlu dilengkapi di bagian Draf e-Faktur.' : 'Data siap diperiksa dan diinput di Coretax.') + '</span>';
+          note = '<span>' + icon('info') + (issues.length ? issues.length + ' hal perlu dilengkapi di bagian Draf e-Faktur.' : 'Data lengkap. XML Coretax siap diunduh.') + '</span>';
         }
       } else if (!cur.no) {
         note = '<span>' + icon('info') + esc(label) + ' belum bernomor.</span><button type="button" class="btn xs" data-act="auto-no" data-doc="' + state.editor.doc + '">' + icon('wand') + 'Buat nomor</button>';
@@ -966,31 +1019,19 @@
 
   // ---------- pratinjau ----------
   var renderPreviewSoon = U.debounce(renderPreview, 140);
-  function renderPreview() {
+  var pvTurn = 0;
+  async function renderPreview() {
     var o = currentOrder();
+    if (!o || !$('#pv-page')) return;
+    var turn = ++pvTurn;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = GNG.docs.render(state.editor.doc, o, state.settings);
+    await waitImages(tmp); // tinggi kop menentukan pembagian halaman
     var pg = $('#pv-page');
-    if (!o || !pg) return;
-    pg.innerHTML = GNG.docs.render(state.editor.doc, o, state.settings);
-    layoutPreview();
-    $$('img', pg).forEach(function (img) {
-      if (!img.complete) img.addEventListener('load', layoutPreview, { once: true });
-    });
-  }
-  /* Pratinjau mengikuti pilihan cetak: lembar seukuran kertas, dokumen diperkecil bila perlu. */
-  function layoutPreview() {
-    var pg = $('#pv-page');
-    if (!pg || !pg.firstElementChild) return;
+    if (turn !== pvTurn || !pg) return; // sudah ada ketikan yang lebih baru
     pg.style.transform = 'none'; // ukur tanpa skala layar; fitPreview memasangnya lagi
-    var els = Array.prototype.slice.call(pg.children);
-    var sheet = GNG.docs.paperOf(state.print.paper).h * GNG.docs.PX_PER_MM;
-    var fits = GNG.docs.fitPages(els, state.print.paper, state.print.fit);
-    fits.forEach(function (f, i) {
-      els[i].style.marginBottom = i < els.length - 1 ? Math.max(0, sheet * f.pages - f.h) / f.z + 'px' : '';
-    });
-    state.pvFit = {
-      z: Math.min.apply(null, fits.map(function (f) { return f.z; })),
-      pages: fits.reduce(function (n, f) { return n + f.pages; }, 0)
-    };
+    pg.replaceChildren(tmp.firstElementChild);
+    state.pvPages = GNG.docs.paginate(pg.firstElementChild);
     fitPreview();
   }
   var resizeObs = null;
@@ -1010,34 +1051,14 @@
     var stage = $('#pv-stage');
     var pg = $('#pv-page');
     if (!vp || !stage || !pg || !pg.firstElementChild) return;
-    var paper = GNG.docs.paperOf(state.print.paper);
-    var w = paper.w * GNG.docs.PX_PER_MM;
-    var sheet = paper.h * GNG.docs.PX_PER_MM;
-    var fit = state.pvFit || { z: 1, h: sheet, pages: 1 };
+    var w = GNG.docs.PAPER.w * GNG.docs.PX_PER_MM;
     var avail = Math.max(220, vp.clientWidth - 28);
     var s = Math.min(1.15, avail / w);
     pg.style.width = w + 'px';
     pg.style.transform = 'scale(' + s + ')';
     stage.style.width = Math.round(w * s) + 'px';
-    stage.style.height = Math.round(sheet * fit.pages * s) + 'px';
-    // garis perkiraan batas halaman bila dokumen lebih dari 1 lembar
-    $$('.pv-break', stage).forEach(function (b) {
-      b.remove();
-    });
-    for (var i = 1; i < fit.pages; i++) {
-      var b = document.createElement('div');
-      b.className = 'pv-break';
-      b.style.top = Math.round(sheet * i * s) + 'px';
-      b.innerHTML = '<span>± batas halaman ' + (i + 1) + '</span>';
-      stage.appendChild(b);
-    }
-    var lbl = $('[data-c="pv-scale"]');
-    if (lbl) {
-      var pct = Math.round(fit.z * 100);
-      lbl.textContent = 'Skala ' + pct + '% · ' + (fit.pages > 1 ? '± ' + fit.pages + ' halaman' : '1 halaman');
-      lbl.classList.toggle('shrink', pct < 100);
-      lbl.title = pct < 100 ? 'Diperkecil otomatis supaya muat di 1 lembar ' + paper.label + '.' : '';
-    }
+    stage.style.height = Math.round(pg.offsetHeight * s) + 'px';
+    setC('pv-pages', state.pvPages + ' halaman');
   }
   function showDoc(type) {
     if (VIEW_KEYS.indexOf(type) < 0) return;
@@ -1055,8 +1076,7 @@
     var body = $('#items-body');
     if (body) body.innerHTML = itemRows(o);
     $$('#items-body textarea.auto').forEach(autoGrow);
-    var sb = $('#ship-body');
-    if (sb) sb.innerHTML = shipRows(o);
+    refreshItemTables(o);
     refreshComputed();
     renderPreviewSoon();
   }
@@ -1167,6 +1187,7 @@
     put('efaktur.buyerName');
     put('efaktur.buyerNpwp');
     put('efaktur.buyerNik');
+    put('efaktur.buyerTku');
     put('efaktur.buyerAddress', m.address);
     put('efaktur.buyerEmail');
     if (!changed) return;
@@ -1212,6 +1233,11 @@
       it.cost = U.parseMoney(found.cost);
       changed = true;
     }
+    ['fpOpt', 'fpCode', 'fpUnit'].forEach(function (k) {
+      if (it[k] || !found[k]) return;
+      it[k] = found[k];
+      changed = true;
+    });
     if (!changed) return;
     markDirty(o);
     // perbarui kolom di tempat (tanpa render ulang) agar fokus keyboard tidak hilang
@@ -1226,8 +1252,7 @@
     setF('unit', it.unit);
     setF('price', fmtInputMoney(it.price));
     setF('cost', fmtInputMoney(it.cost));
-    var sb = $('#ship-body');
-    if (sb) sb.innerHTML = shipRows(o);
+    refreshItemTables(o);
     refreshComputed();
     renderPreviewSoon();
     toast('Data "' + found.name + '" diisi dari ' + (dariMaster ? 'katalog. Periksa harganya.' : 'order sebelumnya.'), 'info');
@@ -1259,67 +1284,6 @@
   }
 
   // ---------- cetak ----------
-  // Pilihan kertas & tampilan disimpan per laptop (printer tiap laptop bisa beda).
-  var PRINT_KEY = 'gng-print';
-  function normPrintPref(p) {
-    p = p || {};
-    var fit = C.PRINT_FITS.some(function (f) {
-      return f.key === p.fit;
-    })
-      ? p.fit
-      : C.PRINT_FITS[0].key;
-    return { paper: GNG.docs.paperOf(p.paper).key, fit: fit };
-  }
-  function loadPrintPref() {
-    try {
-      return normPrintPref(JSON.parse(localStorage.getItem(PRINT_KEY) || '{}'));
-    } catch (e) {
-      return normPrintPref({});
-    }
-  }
-  function applyPageCss() {
-    var el = document.getElementById('page-css');
-    if (!el) {
-      el = document.createElement('style');
-      el.id = 'page-css';
-      document.head.appendChild(el);
-    }
-    el.textContent = GNG.docs.pageCss(state.print.paper);
-  }
-  function setPrintPref(key, value) {
-    var p = Object.assign({}, state.print);
-    p[key] = value;
-    state.print = normPrintPref(p);
-    try {
-      localStorage.setItem(PRINT_KEY, JSON.stringify(state.print));
-    } catch (e) {
-      /* penyimpanan browser tidak tersedia: tetap berlaku sampai halaman ditutup */
-    }
-    applyPageCss();
-    layoutPreview();
-  }
-  function printOpts() {
-    var opts = function (list, cur) {
-      return list
-        .map(function (x) {
-          return '<option value="' + x.key + '"' + (x.key === cur ? ' selected' : '') + '>' + esc(x.label) + '</option>';
-        })
-        .join('');
-    };
-    return (
-      '<div class="pv-opts" role="group" aria-label="Pilihan cetak / PDF">' +
-      '<label class="pv-opt">Kertas <select class="inp" data-print="paper">' + opts(C.PAPERS, state.print.paper) + '</select></label>' +
-      '<label class="pv-opt">Tampilan <select class="inp" data-print="fit">' + opts(C.PRINT_FITS, state.print.fit) + '</select></label>' +
-      '<span class="pv-scale" data-c="pv-scale"></span>' +
-      '</div>'
-    );
-  }
-  /* Ukur & sesuaikan dokumen di #print-root dengan kertas (tidak terlihat di layar). */
-  function layoutForPrint(root) {
-    root.classList.add('measure');
-    GNG.docs.fitPages($$('.doc-page', root), state.print.paper, state.print.fit);
-    root.classList.remove('measure');
-  }
   function waitImages(root) {
     var imgs = $$('img', root);
     return Promise.all(
@@ -1344,7 +1308,9 @@
       })
       .join('');
     await waitImages(root);
-    layoutForPrint(root);
+    root.classList.add('measure');
+    $$('.doc-set', root).forEach(GNG.docs.paginate);
+    root.classList.remove('measure');
     state.prevTitle = document.title;
     document.title = GNG.docs.fileBase(types.length === 1 ? types[0] : 'all', o);
     document.body.classList.add('printing');
@@ -1374,6 +1340,24 @@
       state.prevTitle = null;
     }
     state.printing = false;
+  }
+
+  // ---------- XML Coretax ----------
+  async function exportXml() {
+    var o = currentOrder();
+    if (!o) return;
+    await flushSave();
+    var r = GNG.coretax.check(o, state.settings);
+    if (r.stop.length) {
+      showDoc('efaktur');
+      var c = $('[data-card="efaktur"]');
+      if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('XML belum bisa dibuat. ' + r.stop.length + ' hal perlu dilengkapi di bagian Draf e-Faktur.', 'warn', 7000);
+      return;
+    }
+    var no = (o.invoice.no || 'draf').replace(/\//g, '-');
+    U.downloadBlob(new Blob([GNG.coretax.build(o, state.settings)], { type: 'application/xml' }), U.safeFileName('FAKTUR PAJAK ' + no + ' - ' + (o.customer.name || 'Tanpa nama')) + '.xml');
+    toast('File XML diunduh. Periksa lagi di Coretax sebelum diunggah dan ditandatangani.' + (r.info.length ? ' Ada ' + r.info.length + ' catatan di bagian Draf e-Faktur.' : ''), 'ok', 7000);
   }
 
   // ---------- Excel ----------
@@ -1502,6 +1486,7 @@
           sfield('NPWP (16 digit)', 'tax.npwp') +
           sfield('Kota penerbitan', 'tax.city') +
           sfield('Penanda tangan faktur', 'tax.signer') +
+          sfield('Kode tempat usaha / 6 digit akhir NITKU', 'tax.tku') +
           sfield('Kode barang/jasa bawaan', 'tax.goodsCode') +
           '</div>' + sarea('Alamat sesuai NPWP', 'tax.address', 2)
       ) +
@@ -1609,7 +1594,7 @@
         '<h3 class="sub-h">Daftar admin</h3>' +
         '<div class="admin-list" id="admin-list"><div class="admin-row muted">Memuat…</div></div>' +
         (isOwner() ? '<h3 class="sub-h mt">Pendaftar</h3><div class="admin-list" id="request-list"></div>' : '') +
-        '<p class="hint">Hanya akun di daftar admin yang bisa membuka dan mengubah data ketiga perusahaan. Orang baru mendaftar sendiri lewat halaman masuk, lalu menunggu persetujuan. Hanya akun pemilik yang bisa menyetujui, menolak, dan mencabut. Emailnya tidak diperiksa otomatis, jadi pastikan dulu ke orangnya sebelum menyetujui.</p>'
+        '<p class="hint">Hanya akun di daftar admin yang bisa membuka dan mengubah data ketiga perusahaan. Orang baru mendaftar sendiri lewat halaman masuk, lalu menunggu persetujuan. Hanya akun pemilik yang bisa menyetujui, menolak, dan mencabut. Emailnya tidak diperiksa otomatis, jadi pastikan dulu ke orangnya sebelum menyetujui. <b>Manajer</b> adalah admin yang juga boleh menyetujui pengeluaran di menu Payroll &amp; Kas.</p>'
     );
   }
   function isOwner() {
@@ -1654,7 +1639,8 @@
               '<div class="admin-row"><div class="who"><b>' + esc(a.email || '(email tercatat setelah login pertama)') +
               (me ? ' <span class="badge info">Anda</span>' : '') + '</b>' +
               '<small>Sejak ' + esc(U.fmtDateShort(String(a.addedAt || '').slice(0, 10))) + '</small></div>' +
-              (a.role === 'pemilik' ? '<span class="badge">Pemilik</span>' : '') +
+              (a.role === 'pemilik' ? '<span class="badge">Pemilik</span>' : a.role === 'manajer' ? '<span class="badge ok">Manajer</span>' : '') +
+              (me || !isOwner() || a.role === 'pemilik' ? '' : '<button type="button" class="btn xs" data-act="set-role" data-role="' + (a.role === 'manajer' ? 'admin' : 'manajer') + '" data-uid="' + esc(a.uid) + '" data-email="' + esc(a.email || '') + '">' + (a.role === 'manajer' ? 'Jadikan admin biasa' : 'Jadikan Manajer') + '</button>') +
               (me || !isOwner() || a.role === 'pemilik' ? '' : '<button type="button" class="btn xs danger" data-act="remove-admin" data-uid="' + esc(a.uid) + '" data-email="' + esc(a.email || '') + '">Cabut akses</button>') +
               '</div>'
             );
@@ -1679,7 +1665,7 @@
     return new Promise(function (resolve) {
       var dlg = $('#modal');
       dlg.innerHTML =
-        '<form class="modal-box" novalidate autocomplete="off">' +
+        '<form class="modal-box' + (opts.cls ? ' ' + opts.cls : '') + '" novalidate autocomplete="off">' +
         '<h3>' + esc(opts.title) + '</h3>' +
         '<div class="modal-body">' + opts.body + '<p class="form-msg err" hidden></p></div>' +
         '<div class="modal-actions"><button type="button" class="btn" data-x>Batal</button>' +
@@ -1711,8 +1697,16 @@
       };
       dlg.returnValue = '';
       dlg.showModal();
-      var first = form.querySelector('input');
-      if (first) first.focus();
+      // formulir yang sudah diisi tidak tertutup tanpa sengaja oleh tombol Esc
+      dlg.oncancel = function (ev) {
+        if (opts.jaga && form.dataset.isi) ev.preventDefault();
+      };
+      form.addEventListener('input', function () {
+        form.dataset.isi = '1';
+      });
+      if (opts.open) opts.open(form);
+      var first = form.querySelector('input:not([type="radio"])');
+      if (first && !opts.jaga) first.focus();
     });
   }
   async function decide(el, fn, done) {
@@ -2320,6 +2314,7 @@
     var r = state.route.name;
     if (r === 'editor') renderEditor(state.editor.id, state.editor.doc);
     else if (r === 'settings') renderSettings();
+    else if (r === 'keuangan') GNG.keuangan.render();
     else if (r === 'home') renderHome();
     window.scrollTo(0, y);
   }
@@ -2522,6 +2517,7 @@
       }
     },
     'export-xlsx': exportXlsx,
+    'export-xml': exportXml,
     'export-rekap': exportRekap,
     backup: downloadBackup,
     restore: restoreBackup,
@@ -2562,6 +2558,16 @@
       el.disabled = false;
     },
     'remove-admin': removeAdmin,
+    'set-role': async function (el) {
+      var d = el.dataset;
+      var naik = d.role === 'manajer';
+      var ok = await confirmBox(
+        naik ? 'Jadikan Manajer?' : 'Jadikan admin biasa?',
+        '<p><b>' + esc(d.email) + '</b> ' + (naik ? 'akan bisa menyetujui dan menolak pengeluaran di ketiga perusahaan, kecuali pengajuannya sendiri.' : 'tidak akan bisa menyetujui pengeluaran lagi.') + '</p>',
+        'Ya, ubah'
+      );
+      if (ok) decide(el, function (uid, email) { return GNG.cloud.setRole(uid, email, d.role); }, naik ? 'sekarang Manajer.' : 'sekarang admin biasa.');
+    },
     'pw-forgot': forgotPassword,
     'pw-toggle': function (el) {
       var inp = el.parentNode && el.parentNode.querySelector('input');
@@ -2618,8 +2624,13 @@
       else it[f] = el.value;
       markDirty(o);
       if (['name', 'desc', 'qty', 'unit', 'price'].indexOf(f) >= 0 && el.closest('#items-body')) {
-        var sb = $('#ship-body');
-        if (sb) sb.innerHTML = shipRows(o);
+        refreshItemTables(o);
+      } else if (f === 'fpOpt') {
+        // pilihan satuan ikut berganti; fokus dikembalikan karena tabel digambar ulang
+        it.fpUnit = '';
+        refreshItemTables(o);
+        var sel = $('#fp-body [data-item="' + it.id + '"][data-f="fpOpt"]');
+        if (sel) sel.focus();
       }
       refreshComputed();
       renderPreviewSoon();
@@ -2648,10 +2659,6 @@
   }
   function onChange(ev) {
     var el = ev.target;
-    if (el.dataset.print) {
-      setPrintPref(el.dataset.print, el.value);
-      return;
-    }
     if (el.dataset.change === 'toggle-cost') {
       state.settings.ui.showCost = el.checked;
       saveSettingsSoon();
@@ -2792,6 +2799,7 @@
     document.body.classList.remove('locked');
     document.title = 'Gross Nusa Order — ' + GNG.company.name;
     renderSideUser();
+    GNG.keuangan.start();
     try {
       await offerMigration(local);
       await loadRequests();
@@ -2808,11 +2816,11 @@
     var d = document.createElement('main');
     d.className = 'pick';
     d.innerHTML =
-      '<div class="in"><div class="pick-top"><a class="home" href="../index.html">Kembali ke website</a><span>' + esc(state.user.email) + ' <button type="button" class="linkish" data-act="logout">Keluar</button></span></div><h1>Order atas nama perusahaan mana?</h1>' +
+      '<div class="in"><div class="pick-top"><a class="home" href="../index.html">Kembali ke website</a><span>' + esc(state.user.email) + ' <button type="button" class="linkish" data-act="logout">Keluar</button></span></div><h1>' + (parseHash().name === 'keuangan' ? 'Payroll & kas perusahaan mana?' : 'Order atas nama perusahaan mana?') + '</h1>' +
       '<p>Kop surat, rekening, nomor dokumen, dan legalitas mengikuti perusahaan yang dipilih. Data tiap perusahaan disimpan terpisah.</p><div class="pick-g">' +
       Object.keys(GNG.COMPANIES).map(function (k) {
         var c = GNG.COMPANIES[k];
-        return '<a class="pick-c" style="--c:' + c.brand + '" href="?c=' + k + '"><span class="lg">' + c.huruf + '<img src="' + c.logo + '" alt="" onerror="this.remove()"></span><b>' + esc(c.name) + '</b><span>' + esc(c.bidang) + '</span><span class="go">Pilih</span></a>';
+        return '<a class="pick-c" style="--c:' + c.brand + '" href="?c=' + k + esc(location.hash) + '"><span class="lg">' + c.huruf + '<img src="' + c.logo + '" alt="" onerror="this.remove()"></span><b>' + esc(c.name) + '</b><span>' + esc(c.bidang) + '</span><span class="go">Pilih</span></a>';
       }).join('') + '</div></div>';
     document.body.appendChild(d);
   }
@@ -2821,8 +2829,6 @@
       $('.brand b').textContent = GNG.company.pendek;
       $('.brand span').textContent = GNG.company.bidang;
     }
-    state.print = loadPrintPref();
-    applyPageCss();
     document.addEventListener('submit', onSubmit);
     document.addEventListener('click', onClick);
     document.addEventListener('input', onInput);
@@ -2836,8 +2842,9 @@
       var o = currentOrder();
       if (!o) return;
       var root = $('#print-root');
-      root.innerHTML = GNG.docs.render(state.editor.doc, o, state.settings);
-      layoutForPrint(root);
+      var set = $('#pv-page .doc-set'); // Ctrl+P: pakai halaman yang sudah jadi di pratinjau
+      if (!set) return;
+      root.replaceChildren(set.cloneNode(true));
       state.prevTitle = document.title;
       document.title = GNG.docs.fileBase(state.editor.doc, o);
       document.body.classList.add('printing');
@@ -2855,7 +2862,7 @@
     else renderFatal('Login belum diaktifkan', 'Proyek Firebase belum dihubungkan, jadi halaman order dikunci. Langkahnya ada di PANDUAN.md.');
   }
 
-  GNG.app = { state: state, route: route };
+  GNG.app = { state: state, route: route, actions: ACTIONS, icon: icon, toast: toast, modal: modal, confirmBox: confirmBox, formModal: formModal, field: field, pickFile: pickFile, isOwner: isOwner, errText: errText };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();

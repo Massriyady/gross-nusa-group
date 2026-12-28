@@ -52,7 +52,7 @@
   });
 
   GNG.config = {
-    APP_VERSION: '1.2.0',
+    APP_VERSION: '1.5.0',
 
     /*
      * Proyek Firebase untuk login dan data bersama. Salin dari Firebase Console:
@@ -73,6 +73,7 @@
     EXCELJS_URL: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
     PDFJS_URL: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
     PDFJS_WORKER: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+    WA_DIREKTUR: '6285399009824', // tombol "Kabari Direktur" di Payroll & Kas
     DEFAULT_LETTERHEAD: co.kop, // perusahaan tanpa file kop: digambar otomatis (kop.js)
 
     DEFAULT_SETTINGS: {
@@ -98,6 +99,7 @@
         address: '',
         city: 'KOTA MAKASSAR',
         signer: '',
+        tku: '000000', // 6 digit terakhir NITKU; 000000 = pusat
         goodsCode: '000000'
       },
       defaults: {
@@ -152,17 +154,6 @@
       ['08', 'PPN dibebaskan']
     ],
 
-    // Pilihan cetak / PDF (disimpan per laptop). Yang pertama = bawaan.
-    PAPERS: [
-      { key: 'a4', label: 'A4 (210 × 297 mm)', w: 210, h: 297 },
-      { key: 'f4', label: 'F4 / Folio (215 × 330 mm)', w: 215, h: 330 },
-      { key: 'letter', label: 'Letter (216 × 279 mm)', w: 215.9, h: 279.4 },
-      { key: 'legal', label: 'Legal (216 × 356 mm)', w: 215.9, h: 355.6 }
-    ],
-    PRINT_FITS: [
-      { key: 'page', label: 'Muat 1 halaman' },
-      { key: 'none', label: 'Ukuran asli (100%)' }
-    ],
     STATUS: {
       draft: { label: 'Draf', tone: 'muted' },
       quote: { label: 'Penawaran', tone: 'info' },

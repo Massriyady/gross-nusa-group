@@ -1334,9 +1334,6 @@ table.ship-ed .inp {
 .pv-stage {
   position: relative;
   margin: 0 auto;
-  overflow: hidden;
-  box-shadow: 0 2px 10px rgba(20, 17, 56, 0.18);
-  background: #fff;
 }
 .pv-page {
   position: absolute;
@@ -1345,11 +1342,13 @@ table.ship-ed .inp {
   transform-origin: 0 0;
   width: max-content;
 }
-/* lembar kertas digambar oleh .pv-stage; dokumen di dalamnya setinggi isinya */
-#pv-page .doc-page {
-  min-height: 0;
+#pv-page .doc-page + .doc-page {
+  margin-top: 6mm;
 }
-/* pilihan cetak: ukuran kertas & tampilan */
+#pv-page .doc-page {
+  box-shadow: 0 2px 10px rgba(20, 17, 56, 0.18);
+}
+/* keterangan kertas & jumlah halaman */
 .pv-opts {
   display: flex;
   align-items: center;
@@ -1361,46 +1360,9 @@ table.ship-ed .inp {
   font-size: 12.5px;
   color: var(--ink-2);
 }
-.pv-opt {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 600;
-}
-.pv-opt select.inp {
-  width: auto;
-  height: 30px;
-  padding: 3px 6px;
-  font-size: 12.5px;
-  font-weight: 400;
-}
 .pv-scale {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-}
-.pv-scale.shrink {
-  color: var(--brand);
-  font-weight: 600;
-}
-/* perkiraan batas halaman (mode ukuran asli) */
-.pv-break {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 0;
-  border-top: 1px dashed #b4532a;
-  pointer-events: none;
-}
-.pv-break span {
-  position: absolute;
-  top: 2px;
-  right: 4px;
-  padding: 0 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #b4532a;
-  font-size: 10.5px;
-  font-weight: 600;
 }
 
 /* ---------- pengaturan ---------- */
@@ -2048,8 +2010,23 @@ body.locked .side {
 .pick-c b { margin-top: auto; padding-top: 24px; font-size: 21px; }
 .pick-c span.go { margin-top: 16px; padding: 8px 18px; border-radius: 99px; background: #fbb03b; color: #1a1740; font-weight: 700; }
 body.picking .app { display: none; }
-@media (max-width: 900px) { .side-link span { display: none; } }
+@media (max-width: 900px) {
+  .side-link span { display: none; }
+  .side-foot, .side-foot > div:first-child { flex-direction: row; align-items: center; }
+  .side-foot { gap: 4px; }
+  .side-foot > div:first-child { display: flex; }
+}
+@media (max-width: 560px) {
+  .side { gap: 0; padding: 6px 8px; }
+  .side .brand div { display: none; }
+  .nav a, .side-link { padding: 10px 9px; }
+}
 .auth-alt { margin: 14px 0 0; font-size: 13px; }
 .auth-alt a { color: inherit; }
 .pick-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font-size: 14px; }
 .pick-top .linkish { margin-left: 10px; color: #fbb03b; }
+.issues.info { background: #eef1f8; color: var(--ink-2); }
+.fp-ok { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: #e8f5ec; color: #1d6137; font-weight: 600; }
+table.fp-ed .c-opt { width: 96px; }
+table.fp-ed .c-code { width: 92px; }
+table.fp-ed .c-um { width: 176px; }
