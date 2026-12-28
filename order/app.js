@@ -55,6 +55,7 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
     printer: '<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/>',
+    wallet: '<path d="M20 7H5a2 2 0 0 1 0-4h13v4M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1M16.5 14h.01"/>',
     sheet: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M10 9H8"/>',
     copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
     trash: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
@@ -272,6 +273,7 @@
         r = { name: 'editor', id: o.id };
       }
       state.route = r;
+      $('#ganti-pt').href = r.name === 'keuangan' ? './#/keuangan' : './#/order';
       $$('.nav a').forEach(function (a) {
         a.classList.toggle('active', a.dataset.nav === r.name || (a.dataset.nav === 'home' && r.name === 'editor'));
       });
@@ -2809,20 +2811,41 @@
     await route();
     if (access.offline) toast('Sedang offline: menampilkan data terakhir di komputer ini. Perubahan dikirim otomatis saat online.', 'warn', 8000);
   }
+  /* Tanpa ?c= : pilih menu dulu (E-Order atau Payroll & Kas), lalu perusahaannya. */
   function renderPicker() {
     document.body.classList.remove('locked');
     document.body.classList.add('picking');
     document.title = 'Gross Nusa Order';
     var d = document.createElement('main');
     d.className = 'pick';
-    d.innerHTML =
-      '<div class="in"><div class="pick-top"><a class="home" href="../index.html">Kembali ke website</a><span>' + esc(state.user.email) + ' <button type="button" class="linkish" data-act="logout">Keluar</button></span></div><h1>' + (parseHash().name === 'keuangan' ? 'Payroll & kas perusahaan mana?' : 'Order atas nama perusahaan mana?') + '</h1>' +
-      '<p>Kop surat, rekening, nomor dokumen, dan legalitas mengikuti perusahaan yang dipilih. Data tiap perusahaan disimpan terpisah.</p><div class="pick-g">' +
-      Object.keys(GNG.COMPANIES).map(function (k) {
-        var c = GNG.COMPANIES[k];
-        return '<a class="pick-c" style="--c:' + c.brand + '" href="?c=' + k + esc(location.hash) + '"><span class="lg">' + c.huruf + '<img src="' + c.logo + '" alt="" onerror="this.remove()"></span><b>' + esc(c.name) + '</b><span>' + esc(c.bidang) + '</span><span class="go">Pilih</span></a>';
-      }).join('') + '</div></div>';
     document.body.appendChild(d);
+    function kartu(href, warna, lg, judul, ket) {
+      return '<a class="pick-c" style="--c:' + warna + '" href="' + esc(href) + '"><span class="lg">' + lg + '</span><b>' + esc(judul) + '</b><span>' + esc(ket) + '</span><span class="go">Pilih</span></a>';
+    }
+    function isi() {
+      var menu = !location.hash.replace(/^#\/?/, '');
+      var r = parseHash().name;
+      var kas = r === 'keuangan';
+      var tuju = r === 'home' ? '#/' : location.hash;
+      d.innerHTML =
+        '<div class="in"><div class="pick-top"><a class="home" href="' + (menu ? '../index.html">Kembali ke website' : '#/">Kembali ke pilihan menu') + '</a><span>' + esc(state.user.email) + ' <button type="button" class="linkish" data-act="logout">Keluar</button></span></div>' +
+        '<h1 tabindex="-1">' + (menu ? 'Mau buka menu apa?' : (kas ? 'Payroll &amp; Kas' : 'E-Order') + ' perusahaan mana?') + '</h1>' +
+        '<p>' + (menu ? 'Setelah ini Anda memilih perusahaannya.' : kas ? 'Kas dan laporan tiap perusahaan disimpan terpisah.' : 'Kop surat, rekening, nomor dokumen, dan legalitas mengikuti perusahaan yang dipilih. Data tiap perusahaan disimpan terpisah.') + '</p>' +
+        '<div class="pick-g">' +
+        (menu
+          ? kartu('#/order', '#262262', icon('sheet'), 'E-Order', 'Quotation, invoice, delivery order, BAST, kuitansi, dan draf e-faktur') +
+            kartu('#/keuangan', '#1c5b3a', icon('wallet'), 'Payroll & Kas', 'Kas masuk, pengajuan kas keluar, dan laporan keuangan')
+          : Object.keys(GNG.COMPANIES).map(function (k) {
+              var c = GNG.COMPANIES[k];
+              return kartu('?c=' + k + tuju, c.brand, c.huruf + '<img src="' + c.logo + '" alt="" onerror="this.remove()">', c.name, c.bidang);
+            }).join('')) + '</div></div>';
+    }
+    isi();
+    window.addEventListener('hashchange', function () {
+      isi();
+      window.scrollTo(0, 0);
+      $('h1', d).focus();
+    });
   }
   async function boot() {
     if (GNG.company) {

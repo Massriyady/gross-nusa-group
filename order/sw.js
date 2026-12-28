@@ -5,7 +5,7 @@
  * Data order TIDAK lewat sini: data diambil langsung dari Firebase (login wajib).
  * Naikkan VERSION setiap kali ada perubahan file supaya cache lama dibersihkan.
  */
-var VERSION = '1.5.0';
+var VERSION = '1.5.1';
 var CACHE = 'gng-order-' + VERSION;
 var RUNTIME = 'gng-order-runtime';
 var EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';

@@ -2007,6 +2007,8 @@ body.locked .side {
 .pick-c:hover { border-color: #fbb03b; }
 .pick-c .lg { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #fff; color: var(--c); font-size: 28px; font-weight: 900; overflow: hidden; }
 .pick-c .lg img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 6px; object-fit: contain; background: #fff; }
+.pick-c .lg .ic { width: 40px; height: 40px; }
+.pick h1:focus { outline: none; }
 .pick-c b { margin-top: auto; padding-top: 24px; font-size: 21px; }
 .pick-c span.go { margin-top: 16px; padding: 8px 18px; border-radius: 99px; background: #fbb03b; color: #1a1740; font-weight: 700; }
 body.picking .app { display: none; }
