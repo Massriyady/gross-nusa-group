@@ -84,8 +84,7 @@
     ['Company Profile', 'company-profile.html'],
     ['Permohonan Penawaran', 'penawaran.html'],
     ['Kontak', 'kontak.html', [['WhatsApp Direktur', waLink(), 'Chat langsung'], ['Alamat dan telepon', 'kontak.html#kantor']]],
-    ['E-Order', 'order/', S.perusahaan.map(function (c) { return [c.pendek, 'order/?c=' + c.key, 'Khusus admin']; })],
-    ['Payroll', 'order/#/keuangan', S.perusahaan.map(function (c) { return [c.pendek, 'order/?c=' + c.key + '#/keuangan', 'Khusus admin']; })]
+    ['Admin', 'order/', [['E-Order', 'order/#/order', 'Dokumen order'], ['Payroll & Kas', 'order/#/keuangan', 'Kas dan laporan keuangan']]]
   ];
   /* Tautan WhatsApp Direktur. Nomor per perusahaan boleh diisi di data.js (whatsapp: '62...'). */
   function waLink(c, teks) {
